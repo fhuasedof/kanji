@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f7a54">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="かん字">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>かん字の記録</title>
+<style>
+/* 国語ノートのマス目を手がかりにした、緑の罫線と教科書体の画面 */
+@font-face{font-family:KleeApp;src:url(KleeOne.ttf)}
+:root{--bg:#f3f6f0;--card:#fff;--ink:#1f2d27;--sub:#5f6f67;--line:#cfdcd2;--acc:#1f7a54;--acc2:#e4f1e9;--bad:#c2452d;--bad2:#fbe9e4;--gold:#b98708;--gold2:#fbf2d3;--kyo:"UD Digi Kyokasho N-R","UD デジタル 教科書体 N-R",KleeApp,serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,sans-serif;padding-bottom:72px}
+button{font:inherit;color:inherit;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 14px;min-height:44px}
+button.main{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+button:disabled{opacity:.45}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+header{background:var(--acc);color:#fff;padding:10px 16px;display:flex;gap:8px;align-items:center}
+header b{flex:1;font-size:17px}
+.kids{display:flex;gap:6px}
+.kids button{background:transparent;border-color:#ffffff88;color:#fff;min-height:38px;padding:4px 14px}
+.kids button.on{background:#fff;color:var(--acc);font-weight:700}
+main{padding:14px 16px;display:grid;gap:14px;max-width:640px;margin:auto}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px;min-width:0}
+h2{font-size:15px;margin:0}
+.sub{color:var(--sub);font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;text-align:center}
+.stats b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--sub)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg button.on{background:var(--acc2);border-color:var(--acc);font-weight:700}
+.sticker{background:var(--gold2);border-color:#e6d48f}
+.kji{font-family:var(--kyo);font-size:26px;line-height:1}
+.wrong{display:flex;flex-wrap:wrap;gap:6px}
+.wrong span{background:var(--bad2);border-radius:8px;padding:6px 8px;display:grid;justify-items:center;gap:3px;font-size:11px;color:var(--sub);min-width:58px}
+.q{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:10px}
+.q .ans{display:flex;gap:6px}
+.q .ans button{width:52px;font-size:20px;padding:0}
+.q .ok.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.q .ng.on{background:var(--bad);border-color:var(--bad);color:#fff}
+.q em{font-style:normal;font-weight:700;color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:5px}
+.grid button{padding:0;min-height:44px;font-family:var(--kyo);font-size:23px;border-radius:7px;color:#9aa8a0;background:#f5f7f4}
+.grid .reg{background:var(--acc2);border-color:var(--acc);color:var(--ink)}
+.grid .bad{background:var(--bad2);border-color:var(--bad);color:var(--ink)}
+.grid .done{background:var(--gold2);border-color:var(--gold);color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--sub)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px;border:1px solid}
+textarea,input[type=text]{width:100%;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:9px;background:#fff;color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 4px;border-top:1px solid var(--line);text-align:left}
+th{font-size:12px;color:var(--sub);font-weight:400;border-top:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding-right:2px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+nav button{border:0;border-radius:0;background:transparent;min-height:56px;font-size:13px;color:var(--sub)}
+nav button.on{color:var(--acc);font-weight:700;box-shadow:inset 0 3px var(--acc)}
+#toast{position:fixed;left:16px;right:16px;bottom:68px;background:var(--ink);color:#fff;border-radius:10px;padding:11px 14px;text-align:center;z-index:5}
+#pv{position:fixed;inset:0;background:var(--card);z-index:9;display:flex;flex-direction:column}
+#pv .bar{display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
+#pv .bar .main{flex:1}
+#pv iframe{flex:1;border:0;width:100%;background:#888}
+.so{flex:1;overflow:auto;padding:14px 16px;display:grid;gap:10px;justify-items:center;align-content:start}
+.sosvg{width:min(70vw,300px);border:1px solid var(--line);background:#fff}
+.sosteps{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:5px;width:100%;max-width:560px}
+.sosteps div{border:1px solid var(--line);background:#fff;line-height:0}
+.so svg{width:100%;height:auto}
+.link{border:0;background:transparent;min-height:36px;padding:2px 6px;color:var(--acc);text-decoration:underline;font-size:13px}
+.way{border-top:1px solid var(--line);padding-top:9px}
+.way b{display:block}
+.custom{display:grid;grid-template-columns:40px minmax(0,1fr);gap:8px;align-items:center}
+button{touch-action:manipulation}
+nav{padding-bottom:env(safe-area-inset-bottom)}
+header{padding-top:calc(10px + env(safe-area-inset-top))}
+#sv,#pv{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* 子どもが解く画面：答えや書き順に行けないよう全面をおおう */
+#sv{position:fixed;inset:0;z-index:8;background:var(--bg);display:flex;flex-direction:column;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom));overflow:auto}
+#sv .svtop{display:flex;gap:10px;align-items:center;width:100%;max-width:760px}
+#sv .svtop b{font-size:20px;font-variant-numeric:tabular-nums}
+#sv .dots{flex:1;display:flex;flex-wrap:wrap;gap:4px}
+#sv .dots i{width:12px;height:12px;border-radius:50%;background:#dbe4dd}
+#sv .dots i.f{background:var(--acc)}#sv .dots i.c{outline:2px solid var(--ink);outline-offset:1px}
+.svq{font-family:var(--kyo);font-size:clamp(26px,4.6vw,40px);line-height:2.1;text-align:center;max-width:760px}
+.svq ruby{ruby-position:over}.svq rt{font-size:.5em;color:var(--acc);font-weight:700}
+.svq .hole{display:inline-block;width:1.15em;height:1.15em;border:2px solid var(--ink);vertical-align:-.2em;background:#fff}
+.svq .tgt{border-bottom:4px solid var(--acc);padding:0 2px}
+.svpad{position:relative;background:#fff;border:2px solid var(--ink);border-radius:6px;touch-action:none}
+.svpad.w{background:linear-gradient(transparent calc(50% - 1px),#cfd9d2 calc(50% - 1px),#cfd9d2 calc(50% + 1px),transparent calc(50% + 1px)),linear-gradient(90deg,transparent calc(50% - 1px),#cfd9d2 calc(50% - 1px),#cfd9d2 calc(50% + 1px),transparent calc(50% + 1px)) #fff}
+.svpad canvas{display:block;width:100%;height:100%;touch-action:none}
+.svpad .hint{position:absolute;left:10px;top:6px;font-size:13px;color:var(--sub);pointer-events:none}
+.svbtn{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.svbtn button{min-height:56px;min-width:96px;font-size:18px}
+.svend{display:grid;gap:16px;justify-items:center;text-align:center;margin:auto}
+.svend b{font-size:28px}
+.hw{border:1px solid var(--line);border-radius:6px;background:#fff;padding:0;min-height:0;line-height:0;cursor:pointer}
+.hw svg{display:block}
+.q.app{grid-template-columns:auto 44px minmax(0,1fr) auto}
+.big{width:min(80vw,62vh,420px);border:1px solid var(--line);background:#fff;line-height:0}
+.big.r{width:min(90vw,640px)}
+.big svg{width:100%;height:auto}
+#printArea{display:none}
+@media print{body>*:not(#printArea){display:none!important}body{padding:0!important;background:#fff!important}#printArea{display:block!important}}
+</style>
+</head>
+<body>
+<header><b>かん字の記録</b><div class="kids" id="kids"></div></header>
+<main id="app"></main>
+<nav id="nav"></nav>
+<div id="toast" hidden></div>
+<script src="kanji.js"></script>
+<script src="strokes.js"></script>
+<script>
+const KEY='kanji-app-v1', STEPS=[3,7,14,30], WRONG_DAYS=2, DONE_AT=5;
+const Q={}, GRADE={}, ORDER=[];
+for(const g of [1,2]) for(const line of KANJI_DATA[g].split('\n')){const [k,...s]=line.split('|');Q[k]=s;GRADE[k]=g;ORDER.push(k)}
+const blank=name=>({name,items:{},tests:[],stickers:{normal:0,gold:0},total:{normal:0,gold:0}});
+let S=load(), kid=S.kids.length?S.kids[0].id:null, tab='home', opt=Object.assign({n:10,mode:'w',how:window.Android?'paper':'app'},S.opt||{}), marks=null, pv=null;
+
+// 名前はアプリに入れておかず、はじめに開いたときに入れてもらう
+function load(){
+  try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.kids)return d}catch(e){}
+  return {kids:[]};
+}
+function setupKids(){
+  const names=[...document.querySelectorAll('.kidName')].map(e=>e.value.trim());
+  names.forEach((n,i)=>{const k=S.kids[i];if(k){if(n)k.name=n}else if(n)S.kids.push({id:'k'+Date.now()+i,...blank(n)})});
+  if(!S.kids.length)return toast('名前を1人以上入れてください');
+  if(!kid)kid=S.kids[0].id;
+  save();toast('名前を保存しました');tab=tab==='setup'?'home':tab;render();
+}
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('保存できませんでした')}}
+const K=()=>S.kids.find(x=>x.id===kid);
+const today=()=>{const d=new Date();return ymd(d)};
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const addDays=(s,n)=>{const [y,m,d]=s.split('-').map(Number);return ymd(new Date(y,m-1,d+n))};
+const md=s=>{const [,m,d]=s.split('-').map(Number);return m+'/'+d};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* 用法：1つの字に問題文が複数ある。記録は字ごとに持ち、用法ごとの○×も残す */
+const uses=(k,it)=>it&&it.s?[it.s]:(Q[k]||[]);
+function parse(k,it,v=0){const u=uses(k,it),s=u[v]||u[0]||'';const m=s.match(/^(.*?)\{(.+?)\}(.*)$/);return m?{pre:m[1],yomi:m[2],post:m[3]}:null}
+const track=(it,mode)=>it[mode]||null;
+// 用法ごとの記録。前の版の記録は「1つ目の用法」として引き継ぐ
+const vstat=tr=>tr.vs||(tr.vs={0:{ok:tr.streak||tr.done?1:0,ng:tr.miss||0,last:!tr.wrong}});
+const allOk=(k,it,tr)=>{const s=vstat(tr);return uses(k,it).every((_,i)=>s[i]&&s[i].ok>0)};
+// 次に出す用法：間違えた用法はそのまま出し直す。ほかは出た回数の少ない用法から、前回と違うものを選ぶ
+function pickUse(k,it,mode){
+  const tr=it[mode],n=uses(k,it).length;
+  if(!tr||n<2)return 0;
+  if(tr.wrong&&tr.wv!=null&&tr.wv<n)return tr.wv;
+  const s=vstat(tr);let best=-1,bc=1e9;
+  for(let i=0;i<n;i++){if(i===tr.lv)continue;const c=s[i]?s[i].ok+s[i].ng:0;if(c<bc){bc=c;best=i}}
+  return best<0?0:best;
+}
+const mastered=c=>Object.values(c.items).filter(i=>i.reg&&i.w&&i.w.done).length;
+
+/* 出題：間違えた字→期限の古い順→登録が古い新しい字。結果待ちのテストにある字は重ねて出さない */
+function pending(c,mode){
+  const busy=new Set();c.tests.filter(t=>!t.done&&t.mode===mode).forEach(t=>t.q.forEach(k=>busy.add(k)));
+  const due=[],fresh=[],check=[],t=today();
+  for(const [k,it] of Object.entries(c.items)){
+    if(!it.reg||busy.has(k)||!parse(k,it))continue;
+    const tr=track(it,mode);
+    if(!tr)fresh.push(k);
+    else if(!tr.done&&tr.due<=t)due.push(k);
+    // おぼえた字でも、まだ正解していない用法があれば空き枠で確かめる
+    else if(tr.done&&(tr.due||'')<=t&&!allOk(k,it,tr))check.push(k);
+  }
+  due.sort((a,b)=>{const x=c.items[a][mode],y=c.items[b][mode];return (y.wrong?1:0)-(x.wrong?1:0)||x.due.localeCompare(y.due)});
+  // 新しい字は最近登録した順。同時に登録した字は教科書の後ろ（最近習った方）から
+  const regAt=it=>it.regAt||new Date(it.reg+'T00:00').getTime();
+  fresh.sort((a,b)=>regAt(c.items[b])-regAt(c.items[a])||ORDER.indexOf(b)-ORDER.indexOf(a));
+  return {due,fresh,check};
+}
+function makeTest(){
+  const c=K(),{due,fresh,check}=pending(c,opt.mode),q=[...due,...fresh,...check].slice(0,opt.n);
+  if(!q.length)return toast('今日出せる字がありません。習った字を登録してください');
+  const t={id:Date.now(),date:today(),mode:opt.mode,q,v:q.map(k=>pickUse(k,c.items[k],opt.mode)),done:false};
+  if(opt.how==='app'){t.app=true;t.ans=q.map(()=>[])}
+  c.tests.unshift(t);save();render();
+  if(t.app)openSolve(t);else openPrint(t);
+}
+function grade(t){
+  const c=K(),undo={},date=today(),before=mastered(c);let right=0,revenge=0;
+  t.q.forEach((k,i)=>{
+    const it=c.items[k],prev=it[t.mode];undo[k]=prev?JSON.parse(JSON.stringify(prev)):null;
+    const tr=prev?JSON.parse(JSON.stringify(prev)):{streak:0,miss:0,wrong:false,vs:{}};
+    const v=t.v?t.v[i]:0,s=vstat(tr),vs=s[v]||(s[v]={ok:0,ng:0});
+    if(marks[i]){right++;if(tr.wrong)revenge++;tr.wrong=false;tr.wv=null;tr.streak++;vs.ok++;vs.last=true;
+      // おぼえた＝続けて正解が規定回数、かつ全部の用法で1回以上正解
+      if(tr.done||(tr.streak>=DONE_AT&&allOk(k,it,tr)))tr.done=true;
+      tr.due=addDays(date,STEPS[Math.min(tr.streak,STEPS.length)-1]);
+    }else{tr.wrong=true;tr.wv=v;tr.miss++;tr.streak=0;tr.done=false;tr.due=addDays(date,WRONG_DAYS);vs.ng++;vs.last=false}
+    tr.lv=v;tr.last=date;it[t.mode]=tr;
+  });
+  const normal=1+(right===t.q.length?1:0)+(revenge?1:0);
+  const gold=Math.floor(mastered(c)/10)-Math.floor(before/10);
+  c.stickers.normal+=normal;c.stickers.gold+=Math.max(gold,0);c.total.normal+=normal;c.total.gold+=Math.max(gold,0);
+  Object.assign(t,{done:true,doneDate:date,marks:marks.slice(),right,revenge,normal,gold:Math.max(gold,0),undo});
+  // 手書きの線は場所をとるので、丸付けずみは新しい10回分だけ残す
+  c.tests.filter(x=>x.done&&x.ans).slice(10).forEach(x=>delete x.ans);
+  save();marks=null;tab='result';lastDone=t;render();
+}
+let lastDone=null;
+function undoTest(t){
+  const c=K();
+  for(const [k,v] of Object.entries(t.undo)){if(v)c.items[k][t.mode]=v;else delete c.items[k][t.mode]}
+  c.stickers.normal=Math.max(0,c.stickers.normal-t.normal);c.stickers.gold=Math.max(0,c.stickers.gold-t.gold);
+  c.total.normal-=t.normal;c.total.gold-=t.gold;
+  for(const f of ['marks','right','revenge','normal','gold','undo','doneDate'])delete t[f];
+  t.done=false;save();marks=null;openResult(t);
+}
+function openResult(t){marks=new Array(t.q.length).fill(null);cur=t;tab='enter';render()}
+let cur=null;
+
+/* 登録 */
+function addKanji(list,custom){
+  const c=K(),d=today();let n=0;
+  const at=Date.now();
+  for(const k of list){const it=c.items[k]||(c.items[k]={});if(!it.reg){it.reg=d;it.regAt=at;n++}if(custom&&custom[k])it.s=custom[k]}
+  save();return n;
+}
+function parseInput(){
+  const text=document.getElementById('input').value;
+  const chars=[...new Set(text.match(/\p{Script=Han}/gu)||[])],c=K();
+  const unknown=chars.filter(k=>!Q[k]&&!(c.items[k]&&c.items[k].s));
+  const ok=chars.filter(k=>!unknown.includes(k));
+  const n=addKanji(ok);
+  document.getElementById('input').value=unknown.join('');
+  toast(`${n}字を登録しました`+(ok.length-n?`（登録済み ${ok.length-n}字）`:''));
+  unknownList=unknown;render();
+}
+let unknownList=[];
+function saveCustom(){
+  let n=0,left=[];
+  for(const k of unknownList){const v=document.getElementById('cs'+k).value.trim();
+    if(/^[^{}]*\{[^{}]+\}[^{}]*$/.test(v)){addKanji([k],{[k]:v});n++}else left.push(k)}
+  unknownList=left;toast(left.length?`${left.join('')} は { } で読みを囲んでください`:`${n}字を登録しました`);render();
+}
+function toggle(k){const c=K(),it=c.items[k]||(c.items[k]={});if(it.reg)it.reg=null;else{it.reg=today();it.regAt=Date.now()}save();render()}
+function bulk(g,on){const c=K(),d=today(),at=Date.now();ORDER.filter(k=>GRADE[k]===g).forEach(k=>{const it=c.items[k]||(c.items[k]={});if(on){if(!it.reg){it.reg=d;it.regAt=at}}else it.reg=null});save();toast(`${g}年の字を${on?'登録':'解除'}しました`);render()}
+
+/* 印刷物 */
+const PCSS=`@page{size:A4 portrait;margin:11mm}*{box-sizing:border-box}html,body{margin:0;background:#fff;color:#000}
+body{font-family:"UD Digi Kyokasho N-R","UD デジタル 教科書体 N-R",KleeApp,serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+@font-face{font-family:KleeApp;src:url(KleeOne.ttf)}
+.page{width:188mm;height:274mm;overflow:hidden;break-after:page;display:flex;flex-direction:column;gap:5mm}.page:last-child{break-after:auto}
+.head{display:flex;align-items:flex-end;gap:6mm;border-bottom:.6mm solid #000;padding-bottom:2mm;font-size:5mm}.head b{font-size:8mm;flex:1}.fill{display:inline-block;min-width:24mm;border-bottom:.2mm solid #000;text-align:center}
+.tate{flex:1;min-height:0;display:flex;flex-direction:column;gap:4mm}
+.tier{flex:1;min-height:0;writing-mode:vertical-rl}
+.two .tier+.tier{border-top:.3mm dashed #888;padding-top:3mm}
+.two .c{font-size:6.6mm;padding-top:2mm}
+.two .no{font-size:4mm;margin-bottom:1.5mm}
+.two .box{width:11.5mm;height:11.5mm;left:-3.6mm}
+.two .kj{font-size:7.5mm}
+.c{width:18.8mm;height:100%;border-left:.2mm solid #bbb;padding:3mm 0 0;font-size:8.5mm;line-height:18.8mm;white-space:nowrap;position:relative;overflow:hidden}
+.no{font-size:4.6mm;font-weight:700;margin-bottom:3mm;display:inline-block;text-combine-upright:all}
+.w{display:inline-block;position:relative;line-height:1;vertical-align:middle}
+.box{display:inline-block;width:13mm;height:13mm;border:.35mm solid #000;vertical-align:middle;margin-inline:1mm;position:relative;left:-3.4mm}
+.rt{position:absolute;right:0;top:50%;transform:translateY(-50%);font-size:3.2mm;line-height:1;letter-spacing:.2mm}
+.kj{font-size:9mm;display:inline-block;line-height:1;position:relative;margin-block:0;margin-inline:2mm}
+.rbox{position:absolute;right:-4.7mm;top:-2mm;bottom:-2mm;width:4.5mm;border:.25mm dotted #000}
+h3{margin:0;font-size:5mm}
+table{border-collapse:collapse;width:100%;font-size:4.6mm}td,th{border:.2mm solid #888;padding:1.6mm 2mm;text-align:left}.ak{font-size:7mm;text-align:center;width:14mm}
+.pr{display:grid;grid-template-columns:repeat(4,20mm) minmax(0,1fr);gap:0 1.5mm;align-items:stretch;border-top:.2mm solid #999;padding-block:2mm;break-inside:avoid}
+.cell{height:20mm;border:.3mm solid #444;display:flex;align-items:center;justify-content:center;font-size:15.5mm;line-height:1;background:linear-gradient(#ccc,#ccc) center/100% .1mm no-repeat,linear-gradient(#ccc,#ccc) center/.1mm 100% no-repeat}
+.lb{font-size:3.3mm;text-align:center}.gray{color:#c6c6c6}.memo{border:.3mm dashed #777;font-size:3.4mm;padding:1mm 1.5mm;height:20mm;color:#444;line-height:1.35}
+.s{font-size:3.6mm;color:#333;margin-top:.8mm;grid-column:1/-1}`;
+function testPages(c,t){
+  const pages=[];
+  // 1枚に20問まで。11問以上は上下2段にして1枚に収める
+  for(let i=0;i<t.q.length;i+=20)pages.push(t.q.slice(i,i+20));
+  const col=(k,n)=>{
+    const a=parse(k,c.items[k],t.v?t.v[n-1]:0);
+    const w=t.mode==='w'?`<span class="w"><span class="box"></span><span class="rt">${esc(a.yomi)}</span></span>`:`<span class="w kj">${esc(k)}<span class="rbox"></span></span>`;
+    return `<div class="c"><span class="no">${n}</span>${esc(a.pre).replace(/ /g,'　')}${w}${esc(a.post).replace(/ /g,'　')}</div>`};
+  return pages.map((p,pi)=>{
+    const tiers=[];for(let i=0;i<p.length;i+=10)tiers.push(p.slice(i,i+10));
+    return `<div class="page"><div class="head"><b>かん字テスト</b><span>${md(t.date)}</span><span>なまえ <span class="fill">${esc(c.name)}</span></span><span><span class="fill">&nbsp;</span>/ ${t.q.length}</span></div><div class="tate${p.length>10?' two':''}">${tiers.map((tr,ti)=>`<div class="tier">${tr.map((k,i)=>col(k,pi*20+ti*10+i+1)).join('')}</div>`).join('')}</div></div>`}).join('');
+}
+function answerPage(c,t){
+  return `<div class="page"><div class="head"><b>こたえ（おうちの人用）</b><span>${esc(c.name)} ${md(t.date)}</span></div><table><tr><th>番号</th><th>字</th><th>読み</th><th>文</th></tr>${t.q.map((k,i)=>{const a=parse(k,c.items[k],t.v?t.v[i]:0);return `<tr><td>${i+1}</td><td class="ak">${esc(k)}</td><td>${esc(a.yomi)}</td><td>${esc(a.pre)}${esc(k)}${esc(a.post)}</td></tr>`}).join('')}</table></div>`;
+}
+function similar(k){const g=KANJI_SIMILAR.find(x=>x.includes(k));return g?[...g].filter(x=>x!==k).join('・'):''}
+function practicePages(c){
+  const list=Object.entries(c.items).filter(([k,it])=>it.reg&&it.w&&it.w.wrong).map(([k])=>k);
+  const pages=[];for(let i=0;i<list.length;i+=8)pages.push(list.slice(i,i+8));
+  return pages.map(p=>`<div class="page"><div class="head"><b>れんしゅうシート</b><span>${esc(c.name)} ${md(today())}</span></div><div>${p.map(k=>{const a=parse(k,c.items[k],c.items[k].w.wv||0);const sm=similar(k);return `<div class="pr"><div><div class="cell">${esc(k)}</div><div class="lb">① 見て</div></div><div><div class="cell gray">${esc(k)}</div><div class="lb">② なぞる</div></div><div><div class="cell"></div><div class="lb">③ 見ながら</div></div><div><div class="cell"></div><div class="lb">④ かくして</div></div><div class="memo">おぼえ方をかこう${sm?`<br>にている字：<span style="font-size:4.6mm">${esc(sm)}</span>`:''}</div>${a?`<div class="s">${esc(a.pre)}<b>${esc(k)}</b>${esc(a.post)}</div>`:''}</div>`}).join('')}</div></div>`).join('');
+}
+function wrapDoc(body,title){return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${PCSS}</style></head><body>${body}</body></html>`}
+function openPrint(t){
+  const c=K(),b=testPages(c,t)+answerPage(c,t)+practicePages(c);pv={title:`かん字テスト_${c.name}_${t.date}`,body:b,html:wrapDoc(b,'かん字テスト')};showPv();
+}
+function openPractice(){
+  const c=K(),b=practicePages(c);if(!b)return toast('今は間違えた字がありません');
+  pv={title:`れんしゅう_${c.name}_${today()}`,body:b,html:wrapDoc(b,'れんしゅう')};showPv();
+}
+// iPadのSafariは枠の中だけを印刷できないので、本体のページに差し込んで印刷する
+function webPrint(){
+  let a=document.getElementById('printArea');
+  if(!a){a=document.createElement('div');a.id='printArea';document.body.append(a);
+    const st=document.createElement('style');st.textContent='@media print{'+PCSS.replace(/@font-face\{[^}]*\}/,'')+'}';document.head.append(st)}
+  a.innerHTML=pv.body;document.title=pv.title;
+  setTimeout(()=>{window.print();document.title='かん字の記録'},50);
+}
+function showPv(){
+  closePv();const d=document.createElement('div');d.id='pv';
+  d.innerHTML=`<div class="bar"><button id="pvClose">閉じる</button><button class="main" id="pvPrint">印刷する</button></div><iframe id="pvFrame" title="印刷の見本"></iframe>`;
+  document.body.append(d);
+  document.getElementById('pvFrame').srcdoc=pv.html.replace('</style>','@media screen{html{background:#888}.page{background:#fff;margin:8px auto;padding:0}body{zoom:.5}}</style>');
+  document.getElementById('pvClose').onclick=closePv;
+  document.getElementById('pvPrint').onclick=()=>{if(window.Android)Android.print(pv.html,pv.title);else webPrint()};
+}
+function closePv(){const d=document.getElementById('pv');if(d)d.remove()}
+
+/* 書き順：長押しや切替えを増やさず、書き順ボタンで開く */
+let soTimer;
+function openStroke(k){
+  closePv();const v=(window.KANJI_STROKES||{})[k];
+  if(!v)return toast(`${k} の書き順データはありません`);
+  const d=document.createElement('div');d.id='pv';
+  d.innerHTML=`<div class="bar"><button id="pvClose">閉じる</button><button class="main" id="soPlay">もう一度</button></div><div class="so"><div class="sosvg" id="soBig"></div><b id="soCount"></b><div class="sosteps">${v.p.map((_,i)=>`<div>${soSvg(v,i+1,true)}</div>`).join('')}</div><div class="sub">書き順データ：KanjiVG（CC BY-SA 3.0）</div></div>`;
+  document.body.append(d);
+  document.getElementById('pvClose').onclick=closePv;
+  document.getElementById('soPlay').onclick=()=>playStroke(v);
+  playStroke(v);
+}
+function soSvg(v,n,small){
+  const paths=v.p.map((p,i)=>`<path d="${p}" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="${small?4:4.5}" stroke="${i<n-1?'#1f2d27':i===n-1?'#c2452d':'#dfe6e0'}"/>`).join('');
+  const nums=small?'':v.n.map(([x,y],i)=>i<n?`<text x="${x}" y="${y}" font-size="8" fill="#1f7a54">${i+1}</text>`:'').join('');
+  return `<svg viewBox="0 0 109 109" role="img" aria-label="${n}画目"><path d="M54.5 0V109M0 54.5H109" stroke="#e3e9e4" stroke-dasharray="3 3"/>${paths}${nums}</svg>`;
+}
+function playStroke(v){
+  clearTimeout(soTimer);let n=1;
+  const step=()=>{const big=document.getElementById('soBig');if(!big)return;big.innerHTML=soSvg(v,n,false);document.getElementById('soCount').textContent=`${n} / ${v.p.length} 画`;if(n++<v.p.length)soTimer=setTimeout(step,800)};
+  step();
+}
+
+/* iPadで解く：子どもは□に指かペンで書く。判定はせず、線をそのまま残しておうちの人が丸付けする */
+const ASP={w:1,r:3},LW={w:30,r:40};
+let sv=null,penSeen=false,svT;
+function openSolve(t){
+  if(!t.ans)t.ans=t.q.map(()=>[]);
+  closeSolve();const i=t.ans.findIndex(a=>!a.length);sv={t,i:i<0?0:i};
+  const d=document.createElement('div');d.id='sv';document.body.append(d);svShow();
+}
+function closeSolve(){const d=document.getElementById('sv');if(d)d.remove();sv=null}
+function svShow(){
+  const {t,i}=sv,c=K(),d=document.getElementById('sv'),k=t.q[i],a=parse(k,c.items[k],t.v?t.v[i]:0),m=t.mode;
+  const sp=s=>esc(s).replace(/ /g,'　');
+  const q=m==='w'?`${sp(a.pre)}<ruby><span class="hole"></span><rt>${esc(a.yomi)}</rt></ruby>${sp(a.post)}`:`${sp(a.pre)}<span class="tgt">${esc(k)}</span>${sp(a.post)}`;
+  d.innerHTML=`<div class="svtop"><b>${i+1} / ${t.q.length}</b><div class="dots">${t.q.map((_,j)=>`<i class="${t.ans[j].length?'f':''}${j===i?' c':''}"></i>`).join('')}</div><button id="svQuit">やめる</button></div>
+  <div class="svq">${q}</div>
+  <div class="svpad ${m}" id="svPad"><canvas id="svC"></canvas><span class="hint" id="svHint">${m==='w'?'□の かん字を かこう':'せんの ところの よみがなを かこう'}</span></div>
+  <div class="svbtn"><button id="svPrev" ${i?'':'disabled'}>◀ まえ</button><button id="svUndo">1かく けす</button><button id="svClear">ぜんぶ けす</button><button class="main" id="svNext">${i===t.q.length-1?'おわり':'つぎ ▶'}</button></div>`;
+  const pad=document.getElementById('svPad'),cv=document.getElementById('svC'),hint=document.getElementById('svHint');
+  const W=m==='w'?Math.floor(Math.min(innerWidth-36,innerHeight*.56,560)):Math.floor(Math.min(innerWidth-36,760)),H=Math.floor(W/ASP[m]);
+  pad.style.width=W+'px';pad.style.height=H+'px';
+  const dpr=window.devicePixelRatio||1;cv.width=W*dpr;cv.height=H*dpr;
+  const ctx=cv.getContext('2d'),sc=H*dpr/1000,st=t.ans[i];
+  const draw=()=>{ctx.clearRect(0,0,cv.width,cv.height);ctx.lineCap=ctx.lineJoin='round';ctx.lineWidth=LW[m]*sc;ctx.strokeStyle='#1f2d27';
+    for(const s of st){ctx.beginPath();ctx.moveTo(s[0]*sc,s[1]*sc);for(let j=2;j<s.length;j+=2)ctx.lineTo(s[j]*sc,s[j+1]*sc);if(s.length===2)ctx.lineTo(s[0]*sc+.5,s[1]*sc);ctx.stroke()}
+    hint.hidden=st.length>0;d.querySelectorAll('.dots i')[i].classList.toggle('f',st.length>0)};
+  let act=null,cur=null;
+  const add=(e,r)=>{const x=Math.round((e.clientX-r.left)/r.height*1000),y=Math.round((e.clientY-r.top)/r.height*1000),n=cur.length;if(n&&Math.hypot(x-cur[n-2],y-cur[n-1])<6)return;cur.push(x,y)};
+  // ペンを使ったら、手のひらが画面にふれても線にしない
+  cv.onpointerdown=e=>{if(e.pointerType==='pen')penSeen=true;else if(penSeen&&e.pointerType==='touch')return;if(act!==null)return;e.preventDefault();cv.setPointerCapture(e.pointerId);act=e.pointerId;cur=[];st.push(cur);add(e,cv.getBoundingClientRect());draw()};
+  cv.onpointermove=e=>{if(e.pointerId!==act)return;const r=cv.getBoundingClientRect(),ev=e.getCoalescedEvents&&e.getCoalescedEvents().length?e.getCoalescedEvents():[e];ev.forEach(p=>add(p,r));draw()};
+  cv.onpointerup=cv.onpointercancel=e=>{if(e.pointerId!==act)return;act=null;save()};
+  draw();
+  document.getElementById('svUndo').onclick=()=>{st.pop();draw();save()};
+  document.getElementById('svClear').onclick=()=>{st.length=0;draw();save()};
+  document.getElementById('svPrev').onclick=()=>{sv.i--;svShow()};
+  document.getElementById('svNext').onclick=()=>{if(i===t.q.length-1)svFinish();else{sv.i++;svShow()}};
+  document.getElementById('svQuit').onclick=()=>{save();closeSolve();render();toast('とちゅうまで保存しました。ホームの「つづきを解く」から再開できます')};
+}
+window.addEventListener('resize',()=>{clearTimeout(svT);svT=setTimeout(()=>{if(sv&&document.getElementById('svC'))svShow()},250)});
+function svFinish(){
+  const t=sv.t,empty=t.ans.filter(a=>!a.length).length;
+  if(empty&&!confirm(`かいていない もんだいが ${empty}こ あるよ。おわりにする？`))return;
+  t.solved=true;save();render();
+  document.getElementById('sv').innerHTML=`<div class="svend"><b>おつかれさま！</b><div style="font-size:20px">おうちの人に わたしてね</div><button class="main" id="svGrade" style="min-height:56px;font-size:18px">丸付けする（おうちの人）</button><button id="svLater">あとで丸付けする</button></div>`;
+  document.getElementById('svGrade').onclick=()=>{closeSolve();openResult(t);window.scrollTo(0,0)};
+  document.getElementById('svLater').onclick=()=>{closeSolve();render()};
+}
+/* 手書きの表示：upto を渡すと、その画まで色を変えて番号をつける（書き順の再生） */
+function hwSvg(s,m,h,upto){
+  const asp=ASP[m];
+  const paths=(s||[]).map((p,j)=>{let d='M'+p[0]+' '+p[1];for(let n=2;n<p.length;n+=2)d+='L'+p[n]+' '+p[n+1];if(p.length===2)d+='l1 0';
+    const col=upto==null||j<upto-1?'#1f2d27':j===upto-1?'#c2452d':'#e3e9e4';
+    return `<path d="${d}" fill="none" stroke="${col}" stroke-width="${LW[m]}" stroke-linecap="round" stroke-linejoin="round"/>`}).join('');
+  const nums=upto==null?'':(s||[]).slice(0,upto).map((p,j)=>`<text x="${p[0]+22}" y="${p[1]-22}" font-size="80" font-weight="700" fill="#1f7a54">${j+1}</text>`).join('');
+  const guide=m==='w'?'<path d="M500 0V1000M0 500H1000" stroke="#dfe6e0" stroke-width="6" stroke-dasharray="24 24"/>':'';
+  return `<svg viewBox="0 0 ${1000*asp} 1000"${h?` width="${h*asp}" height="${h}"`:''} role="img" aria-label="子どもの答え">${guide}${paths}${nums}</svg>`;
+}
+function openHw(i){
+  const t=cur,c=K(),k=t.q[i],s=t.ans[i]||[],a=parse(k,c.items[k],t.v?t.v[i]:0),so=(window.KANJI_STROKES||{})[k];
+  closePv();const d=document.createElement('div');d.id='pv';
+  const right=t.mode==='w'?`正しい字 <span class="kji" style="font-size:44px">${esc(k)}</span>${so?`（${so.p.length}画）`:''}`:`正しい読み <b style="font-size:22px">${esc(a.yomi)}</b>`;
+  d.innerHTML=`<div class="bar"><button id="pvClose">閉じる</button><button id="hwPlay">書いた順に再生</button>${t.mode==='w'?'<button id="hwSo">正しい書き順</button>':''}</div>
+  <div class="so"><div>${i+1}. ${esc(a.pre)}<b style="color:var(--acc)">${esc(t.mode==='w'?a.yomi:k)}</b>${esc(a.post)}</div>
+  <div class="big ${t.mode}" id="hwBig">${hwSvg(s,t.mode)}</div><b id="hwCount">${s.length?s.length+' 画で書きました':'書いていません'}</b><div>${right}</div>
+  <div class="row"><button class="main" id="hwOk" style="min-width:120px">○ 正解</button><button id="hwNg" style="min-width:120px;color:var(--bad)">× 間違い</button></div>
+  <div class="sub">○か×をおすと、次の問題に進みます。</div></div>`;
+  document.body.append(d);
+  document.getElementById('pvClose').onclick=()=>{clearTimeout(soTimer);closePv()};
+  document.getElementById('hwPlay').onclick=()=>hwPlay(s,t.mode);
+  if(t.mode==='w')document.getElementById('hwSo').onclick=()=>openStroke(k);
+  const mark=v=>{marks[i]=v;render();const n=marks.findIndex((x,j)=>j>i&&x===null);if(n>=0)openHw(n);else{clearTimeout(soTimer);closePv()}};
+  document.getElementById('hwOk').onclick=()=>mark(true);
+  document.getElementById('hwNg').onclick=()=>mark(false);
+  if(s.length>1)hwPlay(s,t.mode);
+}
+function hwPlay(s,m){
+  clearTimeout(soTimer);if(!s.length)return;let n=1;
+  const step=()=>{const b=document.getElementById('hwBig');if(!b)return;b.innerHTML=hwSvg(s,m,0,n);document.getElementById('hwCount').textContent=`${n} / ${s.length} 画`;if(n++<s.length)soTimer=setTimeout(step,700)};
+  step();
+}
+
+/* バックアップ */
+// iPadでは共有メニューから「ファイルに保存」やAirDropで残す
+async function backup(){
+  const name='kanji_backup_'+today()+'.json',data=JSON.stringify(S);
+  if(window.Android)return Android.saveBackup(data,name);
+  const file=new File([data],name,{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file]});return onBackupSaved(true)}catch(e){if(e.name==='AbortError')return onBackupSaved(false)}
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();onBackupSaved(true);
+}
+function restore(){
+  if(window.Android)return Android.pickBackup();
+  const i=document.createElement('input');i.type='file';i.accept='.json,application/json';
+  i.onchange=()=>{const f=i.files[0];if(f)f.text().then(onBackupLoaded)};i.click();
+}
+window.onBackupLoaded=text=>{try{const d=JSON.parse(text);if(!d.kids||!d.kids.length)throw 0;if(S.kids.length&&!confirm('今の記録をバックアップの内容で置きかえます。よろしいですか？'))return;S=d;kid=S.kids[0].id;tab='home';save();render();toast('バックアップから戻しました')}catch(e){toast('このファイルは読み込めません')}};
+window.onBackupSaved=ok=>{if(ok){S.lastBackup=today();save();render()}toast(ok?'バックアップを保存しました':'保存をやめました')};
+window.appBack=()=>{if(document.getElementById('pv')){closePv();return true}if(tab==='enter'||tab==='result'){tab='home';render();return true}if(tab!=='home'){tab='home';render();return true}return false};
+
+let toastT;function toast(m){const e=document.getElementById('toast');e.textContent=m;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,3000)}
+
+/* 画面 */
+function vHome(){
+  const c=K(),reg=Object.values(c.items).filter(i=>i.reg).length,p=pending(c,opt.mode),open=c.tests.filter(t=>!t.done);
+  const wrong=Object.entries(c.items).filter(([k,i])=>i.reg&&i.w&&i.w.wrong).sort((a,b)=>a[1].w.due.localeCompare(b[1].w.due));
+  const st=c.stickers;
+  return `<section><div class="stats"><div><b>${p.due.length}</b><span>今日の復習</span></div><div><b>${p.fresh.length}</b><span>新しい字</span></div><div><b>${mastered(c)}</b><span>おぼえた</span></div><div><b>${reg}</b><span>登録した字</span></div></div></section>
+  ${needBackup()?`<section><h2>バックアップをおすすめします</h2><div class="sub">記録はこの端末の中だけにあります。${S.lastBackup?`最後の保存は${md(S.lastBackup)}です。`:'まだ一度も保存していません。'}</div><button data-a="backup">今すぐ保存する</button></section>`:''}
+  ${st.normal+st.gold?`<section class="sticker"><h2>台紙に貼るシール</h2><div class="row"><span style="flex:1">シール <b>${st.normal}枚</b>${st.gold?`／金シール <b>${st.gold}枚</b>`:''}</span><button data-a="pasted">貼った</button></div></section>`:''}
+  ${open.map(t=>{const h=`${md(t.date)} ${t.mode==='w'?'書き':'読み'} ${t.q.length}問`;
+    if(!t.app)return `<section><h2>結果の入力待ち</h2><div class="row"><span style="flex:1">${h}</span><button data-a="reprint" data-id="${t.id}">印刷</button><button class="main" data-a="enter" data-id="${t.id}">正誤を入力</button><button data-a="drop" data-id="${t.id}">取消</button></div></section>`;
+    return t.solved?`<section><h2>丸付け待ち（アプリで解いたテスト）</h2><div class="row"><span style="flex:1">${h}</span><button data-a="solve" data-id="${t.id}">解き直す</button><button class="main" data-a="enter" data-id="${t.id}">丸付けする</button><button data-a="drop" data-id="${t.id}">取消</button></div></section>`
+      :`<section><h2>とちゅうのテスト</h2><div class="row"><span style="flex:1">${h}（${t.ans.filter(a=>a.length).length}問まで）</span><button class="main" data-a="solve" data-id="${t.id}">つづきを解く</button><button data-a="drop" data-id="${t.id}">取消</button></div></section>`}).join('')}
+  <section><h2>テストを作る</h2>
+   <div class="row seg">問題数 ${[5,10,15,20].map(n=>`<button data-a="n" data-v="${n}" class="${opt.n===n?'on':''}">${n}</button>`).join('')}</div>
+   <div class="row seg">種類 <button data-a="mode" data-v="w" class="${opt.mode==='w'?'on':''}">書き</button><button data-a="mode" data-v="r" class="${opt.mode==='r'?'on':''}">読み</button></div>
+   <div class="row seg">解き方 <button data-a="how" data-v="app" class="${opt.how==='app'?'on':''}">アプリで解く</button><button data-a="how" data-v="paper" class="${opt.how==='paper'?'on':''}">紙に印刷</button></div>
+   <button class="main" data-a="make">${opt.how==='app'?'テストを作って解きはじめる':'テストを作って印刷へ'}</button>
+   <div class="sub">復習の字を先に出し、空いた枠に新しい字を最近登録した順に入れます。${opt.how==='app'?'アプリでは□に指かペンで書きます。丸付けはおうちの人がします。':'答えと練習シートも一緒に印刷されます。'}</div></section>
+  <section><h2>間違えた字（${wrong.length}字）</h2>${wrong.length?`<div class="wrong">${wrong.map(([k,i])=>`<span><b class="kji">${esc(k)}</b>${md(i.w.due)}に出す<button class="link" data-a="so" data-k="${esc(k)}">書き順</button></span>`).join('')}</div><button data-a="practice">練習シートだけ印刷</button>`:`<div class="sub">まだありません。</div>`}</section>`;
+}
+// 記録が1回でも付いていて、30日以上保存していなければ知らせる
+function needBackup(){
+  if(window.Android||!S.kids.some(c=>c.tests.some(t=>t.done)))return false;
+  return !S.lastBackup||(new Date(today())-new Date(S.lastBackup))/864e5>=30;
+}
+function vEnter(){
+  const t=cur,c=K(),all=marks.every(m=>m!==null),hw=t.app&&t.ans;
+  return `<section><h2>${md(t.date)}のテスト ${t.mode==='w'?'書き':'読み'}</h2>${hw?'<div class="sub">左の手書きをタップすると、大きく見たり書いた順に再生したりできます。</div>':''}${t.q.map((k,i)=>{const a=parse(k,c.items[k],t.v?t.v[i]:0);const tr=c.items[k][t.mode];return `<div class="q${hw?' app':''}">${hw?`<button class="hw" data-a="hw" data-i="${i}" aria-label="${i+1}問目の手書き">${hwSvg(t.ans[i],t.mode,t.mode==='w'?72:44)}</button>`:''}<span class="kji">${esc(k)}</span><div>${esc(a.pre)}<em>${esc(a.yomi)}</em>${esc(a.post)}${tr&&tr.wrong?'<div class="sub">リベンジ問題</div>':''}<button class="link" data-a="so" data-k="${esc(k)}">書き順</button></div><div class="ans"><button class="ok ${marks[i]===true?'on':''}" data-a="m" data-i="${i}" data-v="1" aria-label="正解">○</button><button class="ng ${marks[i]===false?'on':''}" data-a="m" data-i="${i}" data-v="0" aria-label="間違い">×</button></div></div>`}).join('')}
+  <div class="row"><button data-a="allok">残りを全部○</button><button class="main" style="flex:1" data-a="grade" ${all?'':'disabled'}>結果を保存</button></div></section>`;
+}
+function vResult(){
+  const t=lastDone,c=K(),miss=t.q.filter((k,i)=>!t.marks[i]);
+  return `<section class="sticker"><h2>${t.right} / ${t.q.length} 問 正解</h2><div>今日貼るシール <b>${t.normal}枚</b>${t.gold?`／金シール <b>${t.gold}枚</b>（おぼえた字が${mastered(c)}字に）`:''}</div><div class="sub">やった 1枚${t.right===t.q.length?'、全問正解 +1枚':''}${t.revenge?`、リベンジ成功 ${t.revenge}字 +1枚`:''}</div></section>
+  ${miss.length?`<section><h2>間違えた字は${md(addDays(t.doneDate,WRONG_DAYS))}にまた出します</h2><div class="wrong">${miss.map(k=>`<span><b class="kji">${esc(k)}</b><button class="link" data-a="so" data-k="${esc(k)}">書き順</button></span>`).join('')}</div><button class="main" data-a="practice">練習シートを印刷</button></section>${waysHtml()}`:''}
+  <div class="row"><button style="flex:1" data-a="home">ホームへ</button><button data-a="undo" data-id="${t.id}">入力をやり直す</button></div>`;
+}
+function vReg(){
+  const c=K(),mk=g=>ORDER.filter(k=>GRADE[k]===g).map(cellBtn).join('');
+  function cellBtn(k){const it=c.items[k]||{},w=it.w;const cl=!it.reg?'':w&&w.done?'done':w&&w.wrong?'bad':'reg';return `<button class="${cl}" data-a="t" data-k="${esc(k)}">${esc(k)}</button>`}
+  const others=Object.keys(c.items).filter(k=>!GRADE[k]);
+  return `<section><h2>文字で登録</h2><textarea id="input" rows="2" placeholder="例：雲 園 遠（音声入力でもOK）"></textarea><button class="main" data-a="parse">登録する</button><div class="sub">漢字だけを拾って登録します。かなや重複は無視します。</div></section>
+  ${unknownList.length?`<section><h2>問題文を入れてください</h2><div class="sub">小1・小2以外の字は、読みを { } で囲んで文を書きます。例：たいせつな {みかた}</div>${unknownList.map(k=>`<div class="custom"><span class="kji">${esc(k)}</span><input type="text" id="cs${esc(k)}" placeholder="みずを {そそ}ぐ"></div>`).join('')}<button class="main" data-a="custom">この文で登録</button></section>`:''}
+  <section><h2>書き順を見る</h2><div class="row"><input type="text" id="soInput" maxlength="2" placeholder="字を1つ" style="flex:1;min-width:0"><button data-a="soInput">書き順を見る</button></div></section>
+  <section><h2>一覧から登録</h2><div class="legend"><span><i style="background:#f5f7f4;border-color:var(--line)"></i>未登録</span><span><i style="background:var(--acc2);border-color:var(--acc)"></i>登録済み</span><span><i style="background:var(--bad2);border-color:var(--bad)"></i>間違い中</span><span><i style="background:var(--gold2);border-color:var(--gold)"></i>おぼえた</span></div>
+  ${[1,2].map(g=>`<div class="row"><b style="flex:1">${g}年</b><button data-a="b" data-g="${g}" data-v="1">すべて登録</button><button data-a="b" data-g="${g}" data-v="0">すべて解除</button></div><div class="grid">${mk(g)}</div>`).join('')}
+  ${others.length?`<b>そのほか</b><div class="grid">${others.map(cellBtn).join('')}</div>`:''}
+  <div class="sub">タップで登録と解除を切り替えます。解除しても記録は残ります。</div></section>`;
+}
+function vLog(){
+  const c=K(),d=c.tests.filter(t=>t.done);
+  return `<section><h2>これまでのテスト</h2>${d.length?`<table><tr><th>日付</th><th>種類</th><th class="n">正解</th><th class="n">シール</th><th>間違えた字</th></tr>${d.map(t=>`<tr><td>${md(t.doneDate)}</td><td>${t.mode==='w'?'書き':'読み'}</td><td class="n">${t.right}/${t.q.length}</td><td class="n">${t.normal}${t.gold?'+金'+t.gold:''}</td><td class="kji" style="font-size:17px">${esc(t.q.filter((k,i)=>!t.marks[i]).join(''))}</td></tr>`).join('')}</table><div class="sub">シール累計 ${c.total.normal}枚／金 ${c.total.gold}枚</div>`:`<div class="sub">まだ記録がありません。</div>`}</section>
+  ${weakHtml(c)}
+  <section><h2>字ごとの記録</h2><div class="row"><input type="text" id="lookInput" maxlength="2" placeholder="字を1つ" value="${esc(look)}" style="flex:1;min-width:0"><button data-a="look">見る</button></div>${look?useTable(c,look):''}</section>
+  ${waysHtml()}
+  <section><h2>出す間隔</h2><div class="sub">間違えたら${WRONG_DAYS}日後に、間違えたのと同じ文で出します。正解が続くと ${STEPS.join('→')}日後と伸び、その間は毎回ちがう文や読み方で出します。${DONE_AT}回続けて正解し、全部の文で1回以上正解すると「おぼえた」。</div></section>
+  <section><h2>バックアップ</h2><div class="sub">機種変更に備えて、記録をファイルに保存できます。${window.Android?'':'iPadでは共有メニューから「\"ファイル\"に保存」を選びます。'}${S.lastBackup?`最後の保存：${md(S.lastBackup)}`:''}</div><div class="row"><button data-a="backup">保存する</button><button data-a="restore">ファイルから戻す</button></div></section>
+  <section><h2>子どもの名前</h2>${nameInputs()}<button data-a="setup">名前を保存</button><div class="sub">空いている欄に入れると、子どもを追加できます。</div></section>`;
+}
+const nameInputs=()=>[...S.kids.map(c=>c.name),'',''].slice(0,Math.max(3,S.kids.length+1)).map((n,i)=>`<input type="text" class="kidName" maxlength="10" value="${esc(n)}" placeholder="${i+1}人目の名前">`).join('');
+function vSetup(){
+  return `<section><h2>はじめに：子どもの名前</h2><div class="sub">テストや記録に出る名前です。あとから変えられます。</div>${nameInputs()}<button class="main" data-a="setup">はじめる</button></section>
+  <section><h2>前の記録を引きつぐ</h2><div class="sub">スマホのアプリで「バックアップ → 保存する」をしたファイルがあれば、ここから読み込めます。</div><button data-a="restore">ファイルから戻す</button></section>`;
+}
+/* 用法ごとの○× */
+let look='';
+const markStr=s=>s?`○${s.ok} ×${s.ng}`:'まだ';
+function useTable(c,k){
+  const it=c.items[k];
+  if(!uses(k,it).length)return `<div class="sub">${esc(k)} の問題文はありません。</div>`;
+  const st=m=>it&&it[m]?vstat(it[m]):{};
+  const w=st('w'),r=st('r');
+  return `<table><tr><th>文</th><th class="n">書き</th><th class="n">読み</th></tr>${uses(k,it).map((_,i)=>{const a=parse(k,it,i);return `<tr><td>${esc(a.pre)}<em style="font-style:normal;font-weight:700;color:var(--acc)">${esc(a.yomi)}</em>${esc(a.post)}</td><td class="n">${markStr(w[i])}</td><td class="n">${markStr(r[i])}</td></tr>`}).join('')}</table>`;
+}
+function weakHtml(c){
+  const rows=[];
+  for(const [k,it] of Object.entries(c.items)){if(!it.reg)continue;
+    for(const m of ['w','r']){const tr=it[m];if(!tr)continue;const s=vstat(tr);
+      for(const [i,v] of Object.entries(s))if(v.last===false){const a=parse(k,it,+i);if(a)rows.push(`<tr><td class="kji" style="font-size:20px">${esc(k)}</td><td>${esc(a.pre)}<b>${esc(a.yomi)}</b>${esc(a.post)}</td><td>${m==='w'?'書き':'読み'}</td><td class="n">${markStr(v)}</td></tr>`)}}}
+  return `<section><h2>苦手な文（前回まちがえた文）</h2>${rows.length?`<table><tr><th>字</th><th>文</th><th>種類</th><th class="n">これまで</th></tr>${rows.join('')}</table>`:'<div class="sub">今はありません。</div>'}</section>`;
+}
+function waysHtml(){return `<section><h2>間違えた字の覚え方</h2>
+ <div class="way"><b>思い出せないとき：お話で覚える</b><span class="sub">字を分けて物語にする。親＝木の上に立って見る。</span></div>
+ <div class="way"><b>形が惜しいとき：間違いを比べる</b><span class="sub">自分の字と正しい字を並べて、違う所に赤丸をつける。</span></div>
+ <div class="way"><b>似た字と混ざるとき：ペアで覚える</b><span class="sub">晴と青、鳴と鳥を並べて、違いを言葉にする。</span></div>
+ <div class="way"><b>意味があいまいなとき：文を作る</b><span class="sub">その字を使って、自分の生活の文を1つ書く。</span></div>
+ <div class="way"><b>毎回：先生役をする</b><span class="sub">「この字はね」と書き順や覚え方をおうちの人に説明する。</span></div></section>`}
+function render(){
+  document.getElementById('kids').innerHTML=S.kids.map(x=>`<button data-kid="${x.id}" class="${x.id===kid?'on':''}">${esc(x.name)}</button>`).join('');
+  const a=document.getElementById('app');
+  if(!S.kids.length){tab='setup';a.innerHTML=vSetup();document.getElementById('nav').innerHTML='';return}
+  a.innerHTML=tab==='enter'?vEnter():tab==='result'?vResult():tab==='reg'?vReg():tab==='log'?vLog():vHome();
+  const tabs=[['home','ホーム'],['reg','漢字を登録'],['log','記録・覚え方']];
+  document.getElementById('nav').style.gridTemplateColumns='repeat(3,minmax(0,1fr))';
+  document.getElementById('nav').innerHTML=tabs.map(([k,l])=>`<button data-tab="${k}" class="${tab===k?'on':''}">${l}</button>`).join('');
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.kid){kid=b.dataset.kid;tab=tab==='enter'||tab==='result'?'home':tab;unknownList=[];return render()}
+  if(b.dataset.tab){tab=b.dataset.tab;window.scrollTo(0,0);return render()}
+  const c=K(),d=b.dataset,find=()=>c.tests.find(t=>t.id==d.id);
+  switch(d.a){
+    case 'n':opt.n=+d.v;S.opt=opt;save();render();break;
+    case 'mode':opt.mode=d.v;S.opt=opt;save();render();break;
+    case 'how':opt.how=d.v;S.opt=opt;save();render();break;
+    case 'solve':openSolve(find());break;
+    case 'hw':openHw(+d.i);break;
+    case 'setup':setupKids();break;
+    case 'make':makeTest();break;
+    case 'reprint':openPrint(find());break;
+    case 'enter':openResult(find());window.scrollTo(0,0);break;
+    case 'drop':c.tests=c.tests.filter(t=>t.id!=d.id);save();toast('テストを取り消しました');render();break;
+    case 'pasted':c.stickers={normal:0,gold:0};save();render();break;
+    case 'm':marks[+d.i]=d.v==='1';render();break;
+    case 'allok':marks=marks.map(m=>m===null?true:m);render();break;
+    case 'grade':grade(cur);window.scrollTo(0,0);break;
+    case 'undo':undoTest(find());break;
+    case 'home':tab='home';render();break;
+    case 'practice':openPractice();break;
+    case 'so':openStroke(d.k);break;
+    case 'look':{const m=document.getElementById('lookInput').value.match(/\p{Script=Han}/u);look=m?m[0]:'';render();break}
+    case 'soInput':{const m=document.getElementById('soInput').value.match(/\p{Script=Han}/u);if(m)openStroke(m[0]);else toast('漢字を1つ入れてください');break}
+    case 'parse':parseInput();break;
+    case 'custom':saveCustom();break;
+    case 't':toggle(d.k);break;
+    case 'b':bulk(+d.g,d.v==='1');break;
+    case 'backup':backup();break;
+    case 'restore':restore();break;
+  }
+});
+render();
+</script>
+</body>
+</html>
