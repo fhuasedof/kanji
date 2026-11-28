@@ -453,9 +453,9 @@ function vHome(){
   ${needBackup()?`<section><h2>バックアップをおすすめします</h2><div class="sub">記録はこの端末の中だけにあります。${S.lastBackup?`最後の保存は${md(S.lastBackup)}です。`:'まだ一度も保存していません。'}</div><button data-a="backup">今すぐ保存する</button></section>`:''}
   ${st.normal+st.gold?`<section class="sticker"><h2>台紙に貼るシール</h2><div class="row"><span style="flex:1">シール <b>${st.normal}枚</b>${st.gold?`／金シール <b>${st.gold}枚</b>`:''}</span><button data-a="pasted">貼った</button></div></section>`:''}
   ${open.map(t=>{const h=`${md(t.date)} ${t.mode==='w'?'書き':'読み'} ${t.q.length}問`;
-    if(!t.app)return `<section><h2>結果の入力待ち</h2><div class="row"><span style="flex:1">${h}</span><button data-a="reprint" data-id="${t.id}">印刷</button><button class="main" data-a="enter" data-id="${t.id}">正誤を入力</button><button data-a="drop" data-id="${t.id}">取消</button></div></section>`;
-    return t.solved?`<section><h2>丸付け待ち（アプリで解いたテスト）</h2><div class="row"><span style="flex:1">${h}</span><button data-a="solve" data-id="${t.id}">解き直す</button><button class="main" data-a="enter" data-id="${t.id}">丸付けする</button><button data-a="drop" data-id="${t.id}">取消</button></div></section>`
-      :`<section><h2>とちゅうのテスト</h2><div class="row"><span style="flex:1">${h}（${t.ans.filter(a=>a.length).length}問まで）</span><button class="main" data-a="solve" data-id="${t.id}">つづきを解く</button><button data-a="drop" data-id="${t.id}">取消</button></div></section>`}).join('')}
+    if(!t.app)return `<section><h2>結果の入力待ち</h2><div class="row"><span style="flex:1">${h}</span><button data-a="reprint" data-id="${t.id}">印刷</button><button class="main" data-a="enter" data-id="${t.id}">正誤を入力</button><button data-a="drop" data-id="${t.id}">なかったことにする</button></div></section>`;
+    return t.solved?`<section><h2>丸付け待ち（アプリで解いたテスト）</h2><div class="row"><span style="flex:1">${h}</span><button data-a="solve" data-id="${t.id}">解き直す</button><button class="main" data-a="enter" data-id="${t.id}">丸付けする</button><button data-a="drop" data-id="${t.id}">なかったことにする</button></div></section>`
+      :`<section><h2>とちゅうのテスト</h2><div class="row"><span style="flex:1">${h}（${t.ans.filter(a=>a.length).length}問まで）</span><button class="main" data-a="solve" data-id="${t.id}">つづきを解く</button><button data-a="drop" data-id="${t.id}">なかったことにする</button></div></section>`}).join('')}
   <section><h2>テストを作る</h2>
    <div class="row seg">問題数 ${[5,10,15,20].map(n=>`<button data-a="n" data-v="${n}" class="${opt.n===n?'on':''}">${n}</button>`).join('')}</div>
    <div class="row seg">種類 <button data-a="mode" data-v="w" class="${opt.mode==='w'?'on':''}">書き</button><button data-a="mode" data-v="r" class="${opt.mode==='r'?'on':''}">読み</button></div>
@@ -551,10 +551,11 @@ document.addEventListener('click',e=>{
     case 'solve':openSolve(find());break;
     case 'hw':openHw(+d.i);break;
     case 'setup':setupKids();break;
-    case 'make':makeTest();break;
+    // 入力待ちが残っているのに作ると、別の字のテストがもう1つできてしまうので確かめる
+    case 'make':{const n=c.tests.filter(t=>!t.done).length;if(n&&!confirm(`まだ結果を入れていないテストが${n}つあります。\n新しいテストを作りますか？`))break;makeTest();break}
     case 'reprint':openPrint(find());break;
     case 'enter':openResult(find());window.scrollTo(0,0);break;
-    case 'drop':c.tests=c.tests.filter(t=>t.id!=d.id);save();toast('テストを取り消しました');render();break;
+    case 'drop':if(!confirm('このテストをなかったことにします。\n（ほかの記録やシールは変わりません）'))break;c.tests=c.tests.filter(t=>t.id!=d.id);save();toast('テストをなかったことにしました');render();break;
     case 'pasted':c.stickers={normal:0,gold:0};save();render();break;
     case 'm':marks[+d.i]=d.v==='1';render();break;
     case 'allok':marks=marks.map(m=>m===null?true:m);render();break;
