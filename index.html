@@ -92,6 +92,19 @@ header{padding-top:calc(10px + env(safe-area-inset-top))}
 .svpad.w{background:linear-gradient(transparent calc(50% - 1px),#cfd9d2 calc(50% - 1px),#cfd9d2 calc(50% + 1px),transparent calc(50% + 1px)),linear-gradient(90deg,transparent calc(50% - 1px),#cfd9d2 calc(50% - 1px),#cfd9d2 calc(50% + 1px),transparent calc(50% + 1px)) #fff}
 .svpad canvas{display:block;width:100%;height:100%;touch-action:none}
 .svpad .hint{position:absolute;left:10px;top:6px;font-size:13px;color:var(--sub);pointer-events:none}
+#sv{touch-action:pan-y}
+.svmain{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%}
+.svside{display:contents}.svq{order:0}.svpad{order:1}.svbtn{order:2}
+@media (orientation:landscape) and (min-width:700px){
+ #sv{overflow:hidden}
+ .svmain{flex-direction:row;align-items:flex-start;justify-content:flex-start;gap:20px;flex:1;min-height:0}
+ .svside{display:flex;flex-direction:column;gap:16px;width:30%;flex:none}
+ .svside .svq{font-size:clamp(24px,3vw,36px)}
+ .svside .svbtn{display:grid;grid-template-columns:1fr 1fr}
+ .svside .svbtn button{min-width:0}
+ .svside .svbtn .main{grid-column:1/-1;min-height:64px;font-size:22px}
+ #sv .svtop{max-width:none}
+}
 .svbtn{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .svbtn button{min-height:56px;min-width:96px;font-size:18px}
 .svend{display:grid;gap:16px;justify-items:center;text-align:center;margin:auto}
@@ -389,35 +402,56 @@ function playStroke(v){
 
 /* iPadで解く：子どもは□に指かペンで書く。判定はせず、線をそのまま残しておうちの人が丸付けする */
 const ASP={w:1,r:3},LW={w:30,r:40};
-let sv=null,penSeen=false,svT;
+let sv=null,penSeen=false,svT,svDraw=false,svEnd=0;
+try{penSeen=Date.now()-(+localStorage.getItem('kanji-pen')||0)<7*864e5}catch(_){}
+const svLand=()=>matchMedia('(orientation:landscape) and (min-width:700px)').matches;
 function openSolve(t){
   if(!t.ans)t.ans=t.q.map(()=>[]);
   closeSolve();const i=t.ans.findIndex(a=>!a.length);sv={t,i:i<0?0:i};
-  const d=document.createElement('div');d.id='sv';document.body.append(d);svShow();
+  const d=document.createElement('div');d.id='sv';document.body.append(d);
+  // 書いている最中・書き終えた直後に手のひらがボタンにふれても押したことにしない
+  d.addEventListener('click',e=>{if(e.target.closest('button')&&(svDraw||Date.now()-svEnd<500)){e.stopPropagation();e.preventDefault()}},true);
+  svShow();
 }
 function closeSolve(){const d=document.getElementById('sv');if(d)d.remove();sv=null}
 function svShow(){
   const {t,i}=sv,c=K(),d=document.getElementById('sv'),k=t.q[i],a=parse(k,c.items[k],t.v?t.v[i]:0),m=t.mode;
   const sp=s=>esc(s).replace(/ /g,'　');
   const q=m==='w'?`${sp(a.pre)}<ruby><span class="hole"></span><rt>${esc(a.yomi)}</rt></ruby>${sp(a.post)}`:`${sp(a.pre)}<span class="tgt">${esc(k)}</span>${sp(a.post)}`;
-  d.innerHTML=`<div class="svtop"><b>${i+1} / ${t.q.length}</b><div class="dots">${t.q.map((_,j)=>`<i class="${t.ans[j].length?'f':''}${j===i?' c':''}"></i>`).join('')}</div><button id="svQuit">やめる</button></div>
-  <div class="svq">${q}</div>
-  <div class="svpad ${m}" id="svPad"><canvas id="svC"></canvas><span class="hint" id="svHint">${m==='w'?'□の かん字を かこう':'せんの ところの よみがなを かこう'}</span></div>
-  <div class="svbtn"><button id="svPrev" ${i?'':'disabled'}>◀ まえ</button><button id="svUndo">1かく けす</button><button id="svClear">ぜんぶ けす</button><button class="main" id="svNext">${i===t.q.length-1?'おわり':'つぎ ▶'}</button></div>`;
-  const pad=document.getElementById('svPad'),cv=document.getElementById('svC'),hint=document.getElementById('svHint');
-  const W=m==='w'?Math.floor(Math.min(innerWidth-36,innerHeight*.56,560)):Math.floor(Math.min(innerWidth-36,760)),H=Math.floor(W/ASP[m]);
+  // 横置き：左に問題とボタン、まん中に書く枠、右と下は手を置くための空き（右利き向け）
+  d.innerHTML=`<div class="svtop"><button id="svQuit">やめる</button><b>${i+1} / ${t.q.length}</b><div class="dots">${t.q.map((_,j)=>`<i class="${t.ans[j].length?'f':''}${j===i?' c':''}"></i>`).join('')}</div></div>
+  <div class="svmain"><div class="svside"><div class="svq">${q}</div>
+  <div class="svbtn"><button id="svPrev" ${i?'':'disabled'}>◀ まえ</button><button id="svUndo">1かく けす</button><button id="svClear">ぜんぶ けす</button><button class="main" id="svNext">${i===t.q.length-1?'おわり':'つぎ ▶'}</button></div></div>
+  <div class="svpad ${m}" id="svPad"><canvas id="svC"></canvas><span class="hint" id="svHint">${m==='w'?'□の かん字を かこう':'せんの ところの よみがなを かこう'}</span></div></div>`;
+  const pad=document.getElementById('svPad'),cv=document.getElementById('svC'),hint=document.getElementById('svHint'),land=svLand();
+  const W=land?(m==='w'?Math.floor(Math.min(innerHeight-100,innerWidth*.46,680)):Math.floor(Math.min(innerWidth*.5,760))):(m==='w'?Math.floor(Math.min(innerWidth-36,innerHeight*.56,560)):Math.floor(Math.min(innerWidth-36,760))),H=Math.floor(W/ASP[m]);
   pad.style.width=W+'px';pad.style.height=H+'px';
   const dpr=window.devicePixelRatio||1;cv.width=W*dpr;cv.height=H*dpr;
   const ctx=cv.getContext('2d'),sc=H*dpr/1000,st=t.ans[i];
   const draw=()=>{ctx.clearRect(0,0,cv.width,cv.height);ctx.lineCap=ctx.lineJoin='round';ctx.lineWidth=LW[m]*sc;ctx.strokeStyle='#1f2d27';
     for(const s of st){ctx.beginPath();ctx.moveTo(s[0]*sc,s[1]*sc);for(let j=2;j<s.length;j+=2)ctx.lineTo(s[j]*sc,s[j+1]*sc);if(s.length===2)ctx.lineTo(s[0]*sc+.5,s[1]*sc);ctx.stroke()}
     hint.hidden=st.length>0;d.querySelectorAll('.dots i')[i].classList.toggle('f',st.length>0)};
-  let act=null,cur=null;
+  let act=null,actT='',ax=0,ay=0,cur=null;
   const add=(e,r)=>{const x=Math.round((e.clientX-r.left)/r.height*1000),y=Math.round((e.clientY-r.top)/r.height*1000),n=cur.length;if(n&&Math.hypot(x-cur[n-2],y-cur[n-1])<6)return;cur.push(x,y)};
-  // ペンを使ったら、手のひらが画面にふれても線にしない
-  cv.onpointerdown=e=>{if(e.pointerType==='pen')penSeen=true;else if(penSeen&&e.pointerType==='touch')return;if(act!==null)return;e.preventDefault();cv.setPointerCapture(e.pointerId);act=e.pointerId;cur=[];st.push(cur);add(e,cv.getBoundingClientRect());draw()};
-  cv.onpointermove=e=>{if(e.pointerId!==act)return;const r=cv.getBoundingClientRect(),ev=e.getCoalescedEvents&&e.getCoalescedEvents().length?e.getCoalescedEvents():[e];ev.forEach(p=>add(p,r));draw()};
-  cv.onpointerup=cv.onpointercancel=e=>{if(e.pointerId!==act)return;act=null;save()};
+  const dropCur=()=>{const j=st.indexOf(cur);if(j>=0)st.splice(j,1)};
+  // 手のひら対策（右利き）
+  // ・ペンを一度使ったら、指や手のひらのタッチは線にしない（次に開いたときも覚えておく）
+  // ・ふれた面が大きいタッチは手のひらとみなす
+  // ・書いている途中で別の所にふれたら、左上にあるほうを指、右下にあるほうを手のひらとみなす
+  cv.onpointerdown=e=>{
+    e.preventDefault();
+    if(e.pointerType==='pen'){penSeen=true;try{localStorage.setItem('kanji-pen',Date.now())}catch(_){}}
+    else if(penSeen&&e.pointerType==='touch')return;
+    if(e.pointerType==='touch'&&(e.width>90||e.height>90))return;
+    if(act!==null){
+      if(!(e.pointerType==='touch'&&actT==='touch'&&e.clientY<ay-30&&e.clientX<ax+40))return;
+      dropCur();
+    }
+    try{cv.setPointerCapture(e.pointerId)}catch(_){}act=e.pointerId;actT=e.pointerType;ax=e.clientX;ay=e.clientY;svDraw=true;cur=[];st.push(cur);add(e,cv.getBoundingClientRect());draw()};
+  cv.onpointermove=e=>{if(e.pointerId!==act)return;ax=e.clientX;ay=e.clientY;const r=cv.getBoundingClientRect(),ev=e.getCoalescedEvents&&e.getCoalescedEvents().length?e.getCoalescedEvents():[e];ev.forEach(p=>add(p,r));draw()};
+  cv.onpointerup=e=>{if(e.pointerId!==act)return;act=null;svDraw=false;svEnd=Date.now();save()};
+  // iPadが「手のひらだった」と取り消したタッチは線も消す
+  cv.onpointercancel=e=>{if(e.pointerId!==act)return;act=null;svDraw=false;svEnd=Date.now();dropCur();draw();save()};
   draw();
   document.getElementById('svUndo').onclick=()=>{st.pop();draw();save()};
   document.getElementById('svClear').onclick=()=>{st.length=0;draw();save()};
