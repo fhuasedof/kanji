@@ -108,6 +108,14 @@ html.solving,html.solving body{overflow:hidden;-webkit-user-select:none;user-sel
  #sv .svtop{max-width:none}
 }
 .svbtn{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.svpad canvas{position:relative;z-index:1}
+.svpad .trace{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#f7c9dc;line-height:1;pointer-events:none;white-space:nowrap}
+.prbox{order:0;display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap}
+.prcnt{display:grid;gap:4px;justify-items:center;font-weight:700;color:var(--acc)}
+.prcnt i{font-style:normal;font-size:26px;opacity:.25;margin:0 2px}.prcnt i.f{opacity:1}
+.prans{display:grid;justify-items:center;background:#fff;border:4px solid var(--lav);border-radius:18px;padding:4px 16px 8px}
+.prans small{font-size:14px;color:var(--sub);font-weight:700}
+.prans .kji{font-size:110px;line-height:1.1}.prans.r .kji{font-size:40px;line-height:1.5}
 .rvbox{display:grid;gap:18px;justify-items:center;margin:auto;text-align:center}
 .rvq{font-family:var(--kyo);font-size:clamp(22px,3.4vw,32px)}.rvq b{color:var(--acc)}
 .rvcmp{display:flex;gap:28px;align-items:center;justify-content:center;flex-wrap:wrap}
@@ -432,17 +440,24 @@ function closeSolve(){const d=document.getElementById('sv');if(d)d.remove();sv=n
 function svShow(){
   const {t,i}=sv,c=K(),d=document.getElementById('sv'),k=t.q[i],a=parse(k,c.items[k],t.v?t.v[i]:0),m=t.mode;
   const sp=s=>esc(s).replace(/ /g,'　');
-  const q=m==='w'?`${sp(a.pre)}<ruby><span class="hole"></span><rt>${esc(a.yomi)}</rt></ruby>${sp(a.post)}`:`${sp(a.pre)}<span class="tgt">${esc(k)}</span>${sp(a.post)}`;
+  // 見て書く練習：おてほんを見ながら N 回書く。1回目はうすい字をなぞる
+  if(t.learn&&!sv.p)sv.p={n:0,N:3,st:[],after:learnNext};
+  const p=sv.p,ansTxt=m==='w'?k:a.yomi;
+  const q=p?`${sp(a.pre)}<ruby><span class="tgt">${esc(k)}</span><rt>${esc(a.yomi)}</rt></ruby>${sp(a.post)}`
+    :m==='w'?`${sp(a.pre)}<ruby><span class="hole"></span><rt>${esc(a.yomi)}</rt></ruby>${sp(a.post)}`:`${sp(a.pre)}<span class="tgt">${esc(k)}</span>${sp(a.post)}`;
+  const hintTxt=p?(p.n===0?'うすい字を なぞろう':'おてほんを 見ながら かこう'):m==='w'?'□の かん字を かこう':'せんの ところの よみがなを かこう';
   // 横置き：左に問題とボタン、まん中に書く枠、右と下は手を置くための空き（右利き向け）
-  d.innerHTML=`<div class="svtop"><button id="svQuit">やめる</button><b>${i+1} / ${t.q.length}</b><div class="dots">${t.q.map((_,j)=>`<i class="${t.ans[j].length?'f':''}${j===i?' c':''}"></i>`).join('')}</div></div>
+  d.innerHTML=`<div class="svtop"><button id="svQuit">やめる</button><b>${i+1} / ${t.q.length}</b><div class="dots">${t.q.map((_,j)=>`<i class="${t.ans[j].length||(t.learn&&j<i)?'f':''}${j===i?' c':''}"></i>`).join('')}</div></div>
   <div class="svmain"><div class="svside"><div class="svq">${q}</div>
-  <div class="svbtn"><button id="svPrev" ${i?'':'disabled'}>◀ まえ</button><button id="svUndo">1かく けす</button><button id="svClear">ぜんぶ けす</button><button class="main" id="svNext">${t.review?'こたえあわせ ✓':i===t.q.length-1?'おわり':'つぎ ▶'}</button></div></div>
-  <div class="svpad ${m}" id="svPad"><canvas id="svC"></canvas><span class="hint" id="svHint">${m==='w'?'□の かん字を かこう':'せんの ところの よみがなを かこう'}</span></div></div>`;
+  ${p?`<div class="prbox"><div class="prcnt">${Array.from({length:p.N},(_,j)=>`<i class="${j<p.n?'f':''}">✏️</i>`).join('')}<span>${p.n+1}かいめ / ${p.N}かい</span></div><div class="prans ${m}"><small>おてほん</small><span class="kji">${esc(ansTxt)}</span>${m==='w'&&(window.KANJI_STROKES||{})[k]?`<button class="link" data-a="so" data-k="${esc(k)}">書き順を見る</button>`:''}</div></div>`:''}
+  <div class="svbtn"><button id="svPrev" ${i?'':'disabled'}>◀ まえ</button><button id="svUndo">1かく けす</button><button id="svClear">ぜんぶ けす</button><button class="main" id="svNext">${p?'かけた！ ▶':t.review?'こたえあわせ ✓':i===t.q.length-1?'おわり':'つぎ ▶'}</button></div></div>
+  <div class="svpad ${m}" id="svPad">${p&&p.n===0?`<span class="trace kji ${m}">${esc(ansTxt)}</span>`:''}<canvas id="svC"></canvas><span class="hint" id="svHint">${hintTxt}</span></div></div>`;
   const pad=document.getElementById('svPad'),cv=document.getElementById('svC'),hint=document.getElementById('svHint'),land=svLand();
   const W=land?(m==='w'?Math.floor(Math.min(innerHeight-100,innerWidth*.46,680)):Math.floor(Math.min(innerWidth*.5,760))):(m==='w'?Math.floor(Math.min(innerWidth-36,innerHeight*.56,560)):Math.floor(Math.min(innerWidth-36,760))),H=Math.floor(W/ASP[m]);
   pad.style.width=W+'px';pad.style.height=H+'px';
   const dpr=window.devicePixelRatio||1;cv.width=W*dpr;cv.height=H*dpr;
-  const ctx=cv.getContext('2d'),sc=H*dpr/1000,st=t.ans[i];
+  const ctx=cv.getContext('2d'),sc=H*dpr/1000,st=p?p.st:t.ans[i];
+  const tr=pad.querySelector('.trace');if(tr)tr.style.fontSize=Math.round(m==='w'?H*.82:Math.min(H*.6,W*.8/Math.max(ansTxt.length,1)))+'px';
   const draw=()=>{ctx.clearRect(0,0,cv.width,cv.height);ctx.lineCap=ctx.lineJoin='round';ctx.lineWidth=LW[m]*sc;ctx.strokeStyle='#1f2d27';
     for(const s of st){ctx.beginPath();ctx.moveTo(s[0]*sc,s[1]*sc);for(let j=2;j<s.length;j+=2)ctx.lineTo(s[j]*sc,s[j+1]*sc);if(s.length===2)ctx.lineTo(s[0]*sc+.5,s[1]*sc);ctx.stroke()}
     hint.hidden=st.length>0;d.querySelectorAll('.dots i')[i].classList.toggle('f',st.length>0)};
@@ -471,7 +486,9 @@ function svShow(){
   document.getElementById('svUndo').onclick=()=>{st.pop();draw();save()};
   document.getElementById('svClear').onclick=()=>{st.length=0;draw();save()};
   document.getElementById('svPrev').onclick=()=>{sv.i--;svShow()};
-  document.getElementById('svNext').onclick=()=>{if(t.review)rvCheck();else if(i===t.q.length-1)svFinish();else{sv.i++;svShow()}};
+  document.getElementById('svNext').onclick=()=>{
+    if(p){if(!st.length)return toast('かいてから おしてね');p.n++;p.st=[];if(p.n>=p.N){sv.p=null;p.after()}else svShow();return}
+    if(t.review)rvCheck();else if(i===t.q.length-1)svFinish();else{sv.i++;svShow()}};
   if(t.review){document.getElementById('svPrev').hidden=true;document.getElementById('svQuit').onclick=()=>{closeSolve();render()};return}
   document.getElementById('svQuit').onclick=()=>{save();closeSolve();render();toast('とちゅうまで保存しました。ホームの「つづきを解く」から再開できます')};
 }
@@ -486,12 +503,22 @@ function svFinish(){
 }
 /* 間違えた字の復習テスト：子どもが書いて、自分でこたえあわせ。できなかった字は最後にもう一度出す。
    ふだんの記録・シール・次に出す日は変えない（ためしの練習） */
-function openReview(mode){
+function wrongSet(mode){
   const c=K(),ks=Object.entries(c.items).filter(([k,i])=>i.reg&&i[mode]&&i[mode].wrong&&parse(k,i)).map(([k])=>k);
-  if(!ks.length)return toast('間違えた字はありません');
+  if(!ks.length){toast('間違えた字はありません');return null}
   for(let j=ks.length-1;j>0;j--){const r=Math.floor(Math.random()*(j+1));[ks[j],ks[r]]=[ks[r],ks[j]]}
   const q=ks.slice(0,20);
-  openSolve({review:true,mode,q,v:q.map(k=>{const tr=c.items[k][mode];return tr.wv!=null&&tr.wv<uses(k,c.items[k]).length?tr.wv:0}),ans:q.map(()=>[]),retry:0,first:q.length});
+  return {review:true,mode,q,v:q.map(k=>{const tr=c.items[k][mode];return tr.wv!=null&&tr.wv<uses(k,c.items[k]).length?tr.wv:0}),ans:q.map(()=>[]),retry:0,first:q.length};
+}
+function openReview(mode){const t=wrongSet(mode);if(t)openSolve(t)}
+/* 見て書いて覚える：1字ずつ、おてほんを見ながら3回書く（1回目はなぞり） */
+function openLearn(mode){const t=wrongSet(mode);if(t){t.learn=true;openSolve(t)}}
+function learnNext(){if(sv.i>=sv.t.q.length-1)return learnEnd();sv.i++;svShow()}
+function learnEnd(){
+  const t=sv.t;
+  document.getElementById('sv').innerHTML=`<div class="svend"><div class="yay" aria-hidden="true">✨</div><b>れんしゅう おわり！</b><div style="font-size:20px">${t.q.length}この字を ${3}かいずつ かいたよ</div><button class="main" id="lnTest" style="min-height:56px;font-size:18px">📝 おぼえたか ためしてみる</button><button id="rvHome">おわる</button></div>`;
+  document.getElementById('lnTest').onclick=()=>openReview(t.mode);
+  document.getElementById('rvHome').onclick=()=>{closeSolve();render()};
 }
 function rvCheck(){
   const {t,i}=sv,c=K(),k=t.q[i],m=t.mode,a=parse(k,c.items[k],t.v[i]),d=document.getElementById('sv'),so=(window.KANJI_STROKES||{})[k];
@@ -505,7 +532,8 @@ function rvCheck(){
   const next=()=>{if(sv.i>=t.q.length-1)return rvEnd();sv.i++;svShow()};
   document.getElementById('rvOk').onclick=next;
   // できなかった字は、いちばん最後にもう一度出す
-  document.getElementById('rvNg').onclick=()=>{t.q.push(k);t.v.push(t.v[i]);t.ans.push([]);t.retry++;next()};
+  // まちがえたら、その場でおてほんを見て3回書いてから次へ
+  document.getElementById('rvNg').onclick=()=>{t.q.push(k);t.v.push(t.v[i]);t.ans.push([]);t.retry++;sv.p={n:0,N:3,st:[],after:next};svShow()};
 }
 function rvEnd(){
   const t=sv.t;
@@ -587,9 +615,9 @@ function vHome(){
    <div class="row seg">解き方 <button data-a="how" data-v="app" class="${opt.how==='app'?'on':''}">アプリで解く</button><button data-a="how" data-v="paper" class="${opt.how==='paper'?'on':''}">紙に印刷</button></div>
    <button class="main" data-a="make">${opt.how==='app'?'テストを作って解きはじめる':'テストを作って印刷へ'}</button>
    <div class="sub">復習の字を先に出し、空いた枠に新しい字を最近登録した順に入れます。${opt.how==='app'?'アプリでは□に指かペンで書きます。丸付けはおうちの人がします。':'答えと練習シートも一緒に印刷されます。'}</div></section>
-  <section><h2>間違えた字（${wrong.length}字）</h2>${wrong.length?`<div class="wrong">${wrong.map(([k,i])=>`<span><b class="kji">${esc(k)}</b>${md(i.w.due)}に出す<button class="link" data-a="so" data-k="${esc(k)}">書き順</button></span>`).join('')}</div><div class="row"><button class="main" data-a="review" data-v="w">📝 書きの復習テスト</button><button data-a="practice">練習シートだけ印刷</button></div>`:`<div class="sub">まだありません。</div>`}
+  <section><h2>間違えた字（${wrong.length}字）</h2>${wrong.length?`<div class="wrong">${wrong.map(([k,i])=>`<span><b class="kji">${esc(k)}</b>${md(i.w.due)}に出す<button class="link" data-a="so" data-k="${esc(k)}">書き順</button></span>`).join('')}</div><div class="row"><button class="main" data-a="learn" data-v="w">✏️ 見て書いて覚える</button><button class="main" data-a="review" data-v="w">📝 書きの復習テスト</button><button data-a="practice">練習シートだけ印刷</button></div>`:`<div class="sub">まだありません。</div>`}
    ${wrongR?`<div class="row" style="margin-top:8px"><button data-a="review" data-v="r">📖 読みの復習テスト（${wrongR}字）</button></div>`:''}
-   ${wrong.length||wrongR?'<div class="sub">アプリで書いて、自分でこたえあわせします。できなかった字は最後にもう一度出ます。ふだんの記録やシールは変わりません。</div>':''}</section>`;
+   ${wrong.length||wrongR?'<div class="sub">「見て書いて覚える」はおてほんを見ながら1字3回（1回目はなぞり）。「復習テスト」は書いて自分でこたえあわせし、できなかった字はその場で3回書いて最後にもう一度出ます。どちらも、ふだんの記録やシールは変わりません。</div>':''}</section>`;
 }
 // 記録が1回でも付いていて、30日以上保存していなければ知らせる
 function needBackup(){
@@ -604,7 +632,7 @@ function vEnter(){
 function vResult(){
   const t=lastDone,c=K(),miss=t.q.filter((k,i)=>!t.marks[i]);
   return `<section class="sticker"><h2>${t.right} / ${t.q.length} 問 正解</h2><div>今日貼るシール <b>${t.normal}枚</b>${t.gold?`／金シール <b>${t.gold}枚</b>（おぼえた字が${mastered(c)}字に）`:''}</div><div class="sub">やった 1枚${t.right===t.q.length?'、全問正解 +1枚':''}${t.revenge?`、リベンジ成功 ${t.revenge}字 +1枚`:''}</div></section>
-  ${miss.length?`<section><h2>間違えた字は${md(addDays(t.doneDate,WRONG_DAYS))}にまた出します</h2><div class="wrong">${miss.map(k=>`<span><b class="kji">${esc(k)}</b><button class="link" data-a="so" data-k="${esc(k)}">書き順</button></span>`).join('')}</div><div class="row"><button class="main" data-a="review" data-v="${t.mode}">📝 今すぐ復習テスト</button><button data-a="practice">練習シートを印刷</button></div></section>${waysHtml()}`:''}
+  ${miss.length?`<section><h2>間違えた字は${md(addDays(t.doneDate,WRONG_DAYS))}にまた出します</h2><div class="wrong">${miss.map(k=>`<span><b class="kji">${esc(k)}</b><button class="link" data-a="so" data-k="${esc(k)}">書き順</button></span>`).join('')}</div><div class="row"><button class="main" data-a="learn" data-v="${t.mode}">✏️ 見て書いて覚える</button><button class="main" data-a="review" data-v="${t.mode}">📝 今すぐ復習テスト</button><button data-a="practice">練習シートを印刷</button></div></section>${waysHtml()}`:''}
   <div class="row"><button style="flex:1" data-a="home">ホームへ</button><button data-a="undo" data-id="${t.id}">入力をやり直す</button></div>`;
 }
 function vReg(){
@@ -691,6 +719,7 @@ document.addEventListener('click',e=>{
     case 'home':tab='home';render();break;
     case 'practice':openPractice();break;
     case 'review':openReview(d.v);break;
+    case 'learn':openLearn(d.v);break;
     case 'so':openStroke(d.k);break;
     case 'look':{const m=document.getElementById('lookInput').value.match(/\p{Script=Han}/u);look=m?m[0]:'';render();break}
     case 'soInput':{const m=document.getElementById('soInput').value.match(/\p{Script=Han}/u);if(m)openStroke(m[0]);else toast('漢字を1つ入れてください');break}
