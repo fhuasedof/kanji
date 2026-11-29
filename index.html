@@ -116,6 +116,7 @@ html.solving,html.solving body{overflow:hidden;-webkit-user-select:none;user-sel
 .prans{display:grid;justify-items:center;background:#fff;border:4px solid var(--lav);border-radius:18px;padding:4px 16px 8px}
 .prans small{font-size:14px;color:var(--sub);font-weight:700}
 .prans .kji{font-size:110px;line-height:1.1}.prans.r .kji{font-size:40px;line-height:1.5}
+.ver{text-align:center;font-size:13px;color:var(--sub);margin:10px 0 4px;font-variant-numeric:tabular-nums}
 .rvbox{display:grid;gap:18px;justify-items:center;margin:auto;text-align:center}
 .rvq{font-family:var(--kyo);font-size:clamp(22px,3.4vw,32px)}.rvq b{color:var(--acc)}
 .rvcmp{display:flex;gap:28px;align-items:center;justify-content:center;flex-wrap:wrap}
@@ -598,6 +599,8 @@ window.appBack=()=>{if(document.getElementById('pv')){closePv();return true}if(t
 let toastT;function toast(m){const e=document.getElementById('toast');e.textContent=m;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,3000)}
 
 /* 画面 */
+// バージョン表記。make_web.py が sw.js の番号と作った日に置きかえる
+const APP_VER='v8（2026-11-29）';
 function vHome(){
   const c=K(),reg=Object.values(c.items).filter(i=>i.reg).length,p=pending(c,opt.mode),open=c.tests.filter(t=>!t.done);
   const wrong=Object.entries(c.items).filter(([k,i])=>i.reg&&i.w&&i.w.wrong).sort((a,b)=>a[1].w.due.localeCompare(b[1].w.due));
@@ -617,7 +620,8 @@ function vHome(){
    <div class="sub">復習の字を先に出し、空いた枠に新しい字を最近登録した順に入れます。${opt.how==='app'?'アプリでは□に指かペンで書きます。丸付けはおうちの人がします。':'答えと練習シートも一緒に印刷されます。'}</div></section>
   <section><h2>間違えた字（${wrong.length}字）</h2>${wrong.length?`<div class="wrong">${wrong.map(([k,i])=>`<span><b class="kji">${esc(k)}</b>${md(i.w.due)}に出す<button class="link" data-a="so" data-k="${esc(k)}">書き順</button></span>`).join('')}</div><div class="row"><button class="main" data-a="learn" data-v="w">✏️ 見て書いて覚える</button><button class="main" data-a="review" data-v="w">📝 書きの復習テスト</button><button data-a="practice">練習シートだけ印刷</button></div>`:`<div class="sub">まだありません。</div>`}
    ${wrongR?`<div class="row" style="margin-top:8px"><button data-a="review" data-v="r">📖 読みの復習テスト（${wrongR}字）</button></div>`:''}
-   ${wrong.length||wrongR?'<div class="sub">「見て書いて覚える」はおてほんを見ながら1字3回（1回目はなぞり）。「復習テスト」は書いて自分でこたえあわせし、できなかった字はその場で3回書いて最後にもう一度出ます。どちらも、ふだんの記録やシールは変わりません。</div>':''}</section>`;
+   ${wrong.length||wrongR?'<div class="sub">「見て書いて覚える」はおてほんを見ながら1字3回（1回目はなぞり）。「復習テスト」は書いて自分でこたえあわせし、できなかった字はその場で3回書いて最後にもう一度出ます。どちらも、ふだんの記録やシールは変わりません。</div>':''}</section>
+  <div class="ver">かん字の記録 ${APP_VER}</div>`;
 }
 // 記録が1回でも付いていて、30日以上保存していなければ知らせる
 function needBackup(){
