@@ -123,6 +123,14 @@ html.solving,html.solving body{overflow:hidden;-webkit-user-select:none;user-sel
 .grads{margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--lav2)}.grads b{color:var(--lav)}
 .grads div{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px}.grads .kji{font-size:22px}
 .ayh{margin:14px 0 4px;font-size:16px}
+.day h3{margin:14px 0 6px;font-size:17px;color:var(--acc)}
+.ent{display:grid;grid-template-columns:3.2em 1fr;gap:8px;padding:8px 0;border-top:1px dashed #f3cfe0}
+.ent .tm{color:var(--sub);font-variant-numeric:tabular-nums;padding-top:1px}
+.ent b{margin-right:8px}.ent i{font-style:normal;font-size:14px;font-weight:700}.ent i.ok{color:#1d8a66}.ent i.ng{color:#c2456a}
+.ent .sub{display:block}
+.chs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.ch{display:inline-flex;align-items:center;gap:6px;border-radius:12px;padding:2px 10px 2px 6px;font-size:14px;background:#f4f4f4;color:#666}
+.ch .kji{font-size:20px;color:var(--ink)}.ch.ok{background:#e1f5ee;color:#0f6e56}.ch.ng{background:#fbeaf0;color:#993556}
 .ayumi{list-style:none;margin:6px 0 0;padding:0 0 0 14px;border-left:3px solid #f3cfe0;display:grid;gap:6px}
 .ayumi li{display:grid;grid-template-columns:4.2em 1fr;gap:0 8px;position:relative}
 .ayumi li::before{content:"";position:absolute;left:-21px;top:5px;width:11px;height:11px;border-radius:50%;background:#f3cfe0}
@@ -522,7 +530,7 @@ function svShow(){
     // 1回目でいきなり ⭕ なら覚えるゾーンから卒業（本番テストは予定どおり）。練習のあとの ⭕ は卒業にしない
     const first=i<t.first;
     if(t.review)rvCheck({st,ok:()=>{const g=first&&graduate(k,m);plog(k,m,{e:'check',r:1,f:first?1:0,g:g?1:0});rvNext()},ng:()=>{plog(k,m,{e:'check',r:0,f:first?1:0});t.q.push(k);t.v.push(t.v[i]);t.ans.push([]);t.retry++;sv.p=newP(rvNext);svShow()},ngLabel:'✏️ れんしゅうする'});else if(i===t.q.length-1)svFinish();else{sv.i++;svShow()}};
-  if(t.review){document.getElementById('svPrev').hidden=true;document.getElementById('svQuit').onclick=()=>{closeSolve();render()};return}
+  if(t.review){document.getElementById('svPrev').hidden=true;document.getElementById('svQuit').onclick=rvQuit;return}
   document.getElementById('svQuit').onclick=()=>{save();closeSolve();render();toast('とちゅうまで保存しました。ホームの「つづきを解く」から再開できます')};
 }
 window.addEventListener('resize',()=>{clearTimeout(svT);svT=setTimeout(()=>{if(sv&&document.getElementById('svC'))svShow()},250)});
@@ -543,23 +551,34 @@ const wrongKeys=mode=>{const c=K();return Object.entries(c.items).filter(([k,i])
 const inZone=(it,m)=>!!(it[m]&&it[m].wrong&&!it[m].learned);
 function graduate(k,m){const tr=K().items[k][m];if(!tr||!tr.wrong||tr.learned)return false;tr.learned=today();save();return true}
 // 練習のあゆみ（本番テストの結果は tests に残っている）。e: learn=覚える練習 / check=まとめテスト
-function plog(k,m,o){const it=K().items[k];if(!it)return;(it.plog||(it.plog=[])).push({d:today(),at:Date.now(),m,...o});if(it.plog.length>200)it.plog.splice(0,it.plog.length-200);save()}
+function plog(k,m,o){const it=K().items[k];if(!it)return;const e={d:today(),at:Date.now(),m,...o};(it.plog||(it.plog=[])).push(e);
+  if(sv&&sv.t&&sv.t.sess){sv.t.sess.ev.push({k,...e});e.s=sv.t.sess.id}if(it.plog.length>200)it.plog.splice(0,it.plog.length-200);save()}
 function shuffle(a){for(let j=a.length-1;j>0;j--){const r=Math.floor(Math.random()*(j+1));[a[j],a[r]]=[a[r],a[j]]}return a}
 function setFrom(mode,ks){
   const c=K(),q=ks.slice();
   return {review:true,mode,q,v:q.map(k=>{const tr=c.items[k][mode];return tr&&tr.wv!=null&&tr.wv<uses(k,c.items[k]).length?tr.wv:0}),ans:q.map(()=>[]),retry:0,first:q.length};
 }
 // 復習テスト：ks を渡すとその字だけ、なければ間違えた字ぜんぶ（20字まで）
-function openReview(mode,ks){ks=ks||shuffle(wrongKeys(mode)).slice(0,20);if(!ks.length)return toast('間違えた字はありません');openSolve(setFrom(mode,shuffle(ks.slice())))}
+function openReview(mode,ks){ks=ks||shuffle(wrongKeys(mode)).slice(0,20);if(!ks.length)return toast('間違えた字はありません');const t=setFrom(mode,shuffle(ks.slice()));t.sess=newSess('check',t);openSolve(t)}
+/* 1回ごとの記録（いつ・何を・何字・最後までやったか・字ごとの結果）。アプリを閉じても残るよう、始めた時点で保存する */
+function newSess(kind,t){const c=K(),s={id:Date.now(),d:today(),kind,m:t.mode,q:t.q.slice(),ev:[],end:null};(c.log||(c.log=[])).push(s);if(c.log.length>500)c.log.splice(0,c.log.length-500);save();return s}
+function sessEnd(how){
+  const s=sv&&sv.t&&sv.t.sess;if(!s||s.end)return;
+  s.end=how;s.endAt=Date.now();
+  // やめた所：どの字の、どの段階か
+  if(how==='quit')s.stop={k:sv.t.q[sv.i],i:sv.i,s:sv.p?sv.p.s:(document.getElementById('rvOk')?'check':'write')};
+  save();
+}
+function rvQuit(){sessEnd('quit');closeSolve();render()}
 /* 覚える練習：1字ずつ ① なぞる → ② 見て書く（2回）→ ③ 見ないで書く → こたえあわせ。
    できなかったら ② からやり直す。1回に5字まで、残りは「つぎの字」で続ける */
 function openLearn(mode,ks){
   ks=ks||shuffle(wrongKeys(mode));if(!ks.length)return toast('間違えた字はありません');
-  const t=setFrom(mode,ks.slice(0,LEARN_N));t.learn=true;t.rest=ks.slice(LEARN_N);t.again=0;openSolve(t);
+  const t=setFrom(mode,ks.slice(0,LEARN_N));t.learn=true;t.rest=ks.slice(LEARN_N);t.again=0;t.sess=newSess('learn',t);openSolve(t);
 }
 function learnNext(){if(sv.i>=sv.t.q.length-1)return learnEnd();sv.i++;svShow()}
 function learnEnd(){
-  const t=sv.t,done=[...new Set(t.q)];
+  sessEnd('done');const t=sv.t,done=[...new Set(t.q)];
   document.getElementById('sv').innerHTML=`<div class="svend"><div class="yay" aria-hidden="true">✨</div><b>れんしゅう おわり！</b><div style="font-size:20px">${done.length}この字を おぼえたよ</div>
   <button class="main" id="lnTest" style="min-height:56px;font-size:18px">📝 まとめテスト（いまの${done.length}字）</button>
   ${t.rest.length?`<button class="main" id="lnMore" style="min-height:56px;font-size:18px">✏️ つぎの字も れんしゅう（あと${t.rest.length}字）</button>`:''}
@@ -577,12 +596,12 @@ function rvCheck(o){
   <div class="rvcmp"><div><small>かいた字</small><div class="rvhw ${m}">${hwSvg(o.st,m,m==='w'?190:90)}</div></div><div><small>こたえ</small>${ans}${m==='w'&&so?`<button class="link" data-a="so" data-k="${esc(k)}">書き順を見る</button>`:''}</div></div>
   <div class="sub" style="font-size:17px">あってたかな？ じぶんで くらべてみよう</div>
   <div class="svbtn"><button class="main" id="rvOk">⭕ できた！</button><button id="rvNg">${o.ngLabel}</button></div></div>`;
-  document.getElementById('svQuit').onclick=()=>{closeSolve();render()};
+  document.getElementById('svQuit').onclick=rvQuit;
   document.getElementById('rvOk').onclick=o.ok;
   document.getElementById('rvNg').onclick=o.ng;
 }
 function rvEnd(){
-  const t=sv.t;
+  sessEnd('done');const t=sv.t;
   document.getElementById('sv').innerHTML=`<div class="svend"><div class="yay" aria-hidden="true">🌟</div><b>ぜんぶ できた！</b><div style="font-size:20px">${t.first}この字を ふくしゅうしたよ${t.retry?`（もういちど ${t.retry}かい）`:''}</div><button class="main" id="rvAgain" style="min-height:56px;font-size:18px">もういちど さいしょから</button><button id="rvHome">おわる</button></div>`;
   document.getElementById('rvAgain').onclick=()=>openReview(t.mode);
   document.getElementById('rvHome').onclick=()=>{closeSolve();render()};
@@ -660,7 +679,7 @@ let toastT;function toast(m){const e=document.getElementById('toast');e.textCont
 
 /* 画面 */
 // バージョン表記。make_web.py が sw.js の番号と作った日に置きかえる
-const APP_VER='v10（2026-12-12）';
+const APP_VER='v11（2026-12-12）';
 function vHome(){
   const c=K(),reg=Object.values(c.items).filter(i=>i.reg).length,p=pending(c,opt.mode),open=c.tests.filter(t=>!t.done);
   const wrong=Object.entries(c.items).filter(([k,i])=>i.reg&&inZone(i,'w')).sort((a,b)=>a[1].w.due.localeCompare(b[1].w.due));
@@ -720,7 +739,8 @@ function vReg(){
 }
 function vLog(){
   const c=K(),d=c.tests.filter(t=>t.done);
-  return `<section><h2>これまでのテスト</h2>${d.length?`<table><tr><th>日付</th><th>種類</th><th class="n">正解</th><th class="n">シール</th><th>間違えた字</th></tr>${d.map(t=>`<tr><td>${md(t.doneDate)}</td><td>${t.mode==='w'?'書き':'読み'}</td><td class="n">${t.right}/${t.q.length}</td><td class="n">${t.normal}${t.gold?'+金'+t.gold:''}</td><td class="kji" style="font-size:17px">${esc(t.q.filter((k,i)=>!t.marks[i]).join(''))}</td></tr>`).join('')}</table><div class="sub">シール累計 ${c.total.normal}枚／金 ${c.total.gold}枚</div>`:`<div class="sub">まだ記録がありません。</div>`}</section>
+  return `<section class="days"><h2>日ごとの振り返り</h2><div class="sub">その日にやった練習・テストを、時刻順に並べています。</div>${dayHtml(c)}</section>
+  <section><h2>これまでのテスト</h2>${d.length?`<table><tr><th>日付</th><th>種類</th><th class="n">正解</th><th class="n">シール</th><th>間違えた字</th></tr>${d.map(t=>`<tr><td>${md(t.doneDate)}</td><td>${t.mode==='w'?'書き':'読み'}</td><td class="n">${t.right}/${t.q.length}</td><td class="n">${t.normal}${t.gold?'+金'+t.gold:''}</td><td class="kji" style="font-size:17px">${esc(t.q.filter((k,i)=>!t.marks[i]).join(''))}</td></tr>`).join('')}</table><div class="sub">シール累計 ${c.total.normal}枚／金 ${c.total.gold}枚</div>`:`<div class="sub">まだ記録がありません。</div>`}</section>
   ${weakHtml(c)}
   <section><h2>字ごとの記録</h2><div class="row"><input type="text" id="lookInput" maxlength="2" placeholder="字を1つ" value="${esc(look)}" style="flex:1;min-width:0"><button data-a="look">見る</button></div>${look?useTable(c,look)+ayumiHtml(c,look):''}</section>
   ${waysHtml()}
@@ -733,12 +753,48 @@ function vSetup(){
   return `<section><h2>はじめに：子どもの名前</h2><div class="sub">テストや記録に出る名前です。あとから変えられます。</div>${nameInputs()}<button class="main" data-a="setup">はじめる</button></section>
   <section><h2>前の記録を引きつぐ</h2><div class="sub">スマホのアプリで「バックアップ → 保存する」をしたファイルがあれば、ここから読み込めます。</div><button data-a="restore">ファイルから戻す</button></section>`;
 }
+/* 日ごとの振り返り：その日にやったこと（覚える練習・まとめテスト・本番テスト・なかったことにしたテスト）を時刻順に */
+let dayN=7;
+const hm=at=>{const x=new Date(at);return `${x.getHours()}:${String(x.getMinutes()).padStart(2,'0')}`};
+const MN=m=>m==='w'?'書き':'読み';
+const STG=['①なぞる','②見て書く','③見ないで書く'];
+function sessHtml(s){
+  const u=[...new Set(s.q)],ch=(k,t,cl)=>`<span class="ch ${cl}"><b class="kji">${esc(k)}</b>${t}</span>`;
+  const stopTxt=s.stop?(s.stop.s==='check'?'こたえあわせ':s.stop.s==='write'?'書いているところ':STG[s.stop.s]||''):'';
+  if(s.kind==='drop')return `<b>🗑 テストをなかったことに</b><span class="sub">${md(s.made)}に作った${MN(s.m)}テスト ${s.q.length}問${s.app?`（${s.n}問まで解いていた）`:'（紙）'}：${esc(s.q.join(''))}</span>`;
+  const st=e=>s.end==='done'?'<i class="ok">最後まで</i>':s.end==='quit'?`<i class="ng">${e}で終了</i>`:'<i class="ng">途中のまま（アプリを閉じた）</i>';
+  if(s.kind==='learn'){
+    const done=u.filter(k=>s.ev.some(e=>e.k===k&&e.e==='learn'));
+    return `<b>✏️ 覚える練習（${MN(s.m)}）${u.length}字</b>${st(`${done.length}/${u.length}字`)}<div class="chs">${u.map(k=>{const e=s.ev.find(e=>e.k===k&&e.e==='learn');
+      return e?ch(k,e.a?`③やり直し${e.a}回`:'③まで一度で','ok'):s.stop&&s.stop.k===k?ch(k,`途中でやめた（${stopTxt}）`,'ng'):ch(k,'やっていない','no')}).join('')}</div>`;
+  }
+  const ans=u.filter(k=>s.ev.some(e=>e.k===k&&e.e==='check'));
+  return `<b>📝 まとめテスト（${MN(s.m)}）${u.length}字</b>${st(`${ans.length}/${u.length}字`)}<div class="chs">${u.map(k=>{
+    const es=s.ev.filter(e=>e.k===k);if(!es.length)return s.stop&&s.stop.k===k?ch(k,`途中でやめた（${stopTxt}）`,'ng'):ch(k,'やっていない','no');
+    let t='',g=false;es.forEach((e,j)=>{if(e.e==='check'){t+=(j?' → ':'')+(e.r?'⭕':'✏️');if(e.g)g=true}else t+=' → 練習'});
+    if(s.stop&&s.stop.k===k&&!es.some((e,j)=>j&&e.e==='check'&&e.r))t+=' → 途中でやめた';
+    return ch(k,t+(g?' 🎓卒業':''),es[0].r?'ok':'ng')}).join('')}</div>`;
+}
+function testHtml(t){
+  const miss=t.q.filter((k,i)=>!t.marks[i]);
+  return `<b>📋 本番テスト（${MN(t.mode)}）${t.q.length}問</b><i class="${miss.length?'ng':'ok'}">⭕${t.right}　❌${miss.length}</i><span class="sub">${t.app?'アプリで解いた':'紙'}${t.date!==t.doneDate?`・${md(t.date)}に作成`:''}</span>${miss.length?`<div class="chs">${miss.map(k=>`<span class="ch ng"><b class="kji">${esc(k)}</b>❌</span>`).join('')}</div>`:''}`;
+}
+function dayHtml(c){
+  const it=[];
+  (c.log||[]).forEach(s=>it.push({d:s.d,at:s.id,h:sessHtml(s)}));
+  c.tests.filter(t=>t.done).forEach(t=>it.push({d:t.doneDate,at:t.doneAt||t.id,h:testHtml(t)}));
+  if(!it.length)return `<div class="sub">まだ記録がありません。</div>`;
+  const days=[...new Set(it.map(x=>x.d))].sort().reverse();
+  return days.slice(0,dayN).map(d=>`<div class="day"><h3>${md(d)}（${'日月火水木金土'[new Date(d+'T00:00').getDay()]}）</h3>${it.filter(x=>x.d===d).sort((a,b)=>a.at-b.at).map(x=>`<div class="ent"><span class="tm">${hm(x.at)}</span><div>${x.h}</div></div>`).join('')}</div>`).join('')
+    +(days.length>dayN?`<button data-a="moreDays">もっと前を見る（あと${days.length-dayN}日）</button>`:'');
+}
 /* 字ごとのあゆみ：本番テスト（tests）と練習（plog）を日付順に並べる */
 function ayumiHtml(c,k){
   const it=c.items[k]||{},ev=[],M=m=>m==='w'?'書き':'読み';
   c.tests.filter(t=>t.done).forEach(t=>t.q.forEach((q,i)=>{if(q===k)ev.push({d:t.doneDate,o:t.doneAt||t.id,h:`本番テスト（${M(t.mode)}）`,r:t.marks[i]?'⭕ 正解':'❌ 不正解',cl:t.marks[i]?'ok':'ng'})}));
   (it.plog||[]).forEach((p,j)=>ev.push({d:p.d,o:p.at||j,h:p.e==='learn'?`覚える練習（${M(p.m)}）`:`まとめテスト（${M(p.m)}）`,
     r:p.e==='learn'?(p.a?`③でやり直し ${p.a}回`:'③まで一度で'):p.r?(p.g?'⭕ 1回目で書けた → 🎓 卒業':p.f?'⭕ 1回目で書けた':'⭕ 練習のあとに書けた'):'✏️ 書けなかった',cl:p.e==='learn'?'pr':p.r?'ok':'ng'}));
+  (c.log||[]).forEach(s=>{if(s.stop&&s.stop.k===k&&!s.ev.some(e=>e.k===k&&(e.e==='learn'||(e.e==='check'&&e.r))))ev.push({d:s.d,o:s.endAt||s.id,h:s.kind==='learn'?`覚える練習（${M(s.m)}）`:`まとめテスト（${M(s.m)}）`,r:`途中でやめた（${s.stop.s==='check'?'こたえあわせ':s.stop.s==='write'?'書いているところ':STG[s.stop.s]}）`,cl:'ng'})});
   if(!ev.length)return `<h3 class="ayh">あゆみ</h3><div class="sub">まだありません。</div>`;
   ev.sort((a,b)=>a.d.localeCompare(b.d)||a.o-b.o);
   const now=['w','r'].map(m=>it[m]?`${M(m)}：${inZone(it,m)?'覚えるゾーン':it[m].wrong&&it[m].learned?'練習で合格（本番待ち）':it[m].done?'おぼえた':'練習中'}`:'').filter(Boolean).join('／');
@@ -792,7 +848,9 @@ document.addEventListener('click',e=>{
     case 'make':{const n=c.tests.filter(t=>!t.done).length;if(n&&!confirm(`まだ結果を入れていないテストが${n}つあります。\n新しいテストを作りますか？`))break;makeTest();break}
     case 'reprint':openPrint(find());break;
     case 'enter':openResult(find());window.scrollTo(0,0);break;
-    case 'drop':if(!confirm('このテストをなかったことにします。\n（ほかの記録やシールは変わりません）'))break;c.tests=c.tests.filter(t=>t.id!=d.id);save();toast('テストをなかったことにしました');render();break;
+    case 'drop':if(!confirm('このテストをなかったことにします。\n（ほかの記録やシールは変わりません）'))break;
+      {const t=find();if(t)(c.log||(c.log=[])).push({id:Date.now(),d:today(),kind:'drop',m:t.mode,q:t.q.slice(),made:t.date,app:!!t.app,n:t.ans?t.ans.filter(a=>a.length).length:null})}
+      c.tests=c.tests.filter(t=>t.id!=d.id);save();toast('テストをなかったことにしました');render();break;
     case 'pasted':c.stickers={normal:0,gold:0};save();render();break;
     case 'm':marks[+d.i]=d.v==='1';render();break;
     case 'allok':marks=marks.map(m=>m===null?true:m);render();break;
@@ -803,6 +861,7 @@ document.addEventListener('click',e=>{
     case 'review':openReview(d.v);break;
     case 'learn':openLearn(d.v,d.ks?Array.from(d.ks):null);break;
     case 'so':openStroke(d.k);break;
+    case 'moreDays':dayN+=14;render();break;
     case 'ayumi':look=d.k;tab='log';render();setTimeout(()=>{const e=document.getElementById('lookInput');if(e)e.scrollIntoView({block:'start'})},0);break;
     case 'look':{const m=document.getElementById('lookInput').value.match(/\p{Script=Han}/u);look=m?m[0]:'';render();break}
     case 'soInput':{const m=document.getElementById('soInput').value.match(/\p{Script=Han}/u);if(m)openStroke(m[0]);else toast('漢字を1つ入れてください');break}
