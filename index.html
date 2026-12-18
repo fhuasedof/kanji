@@ -110,6 +110,28 @@ html.solving,html.solving body{overflow:hidden;-webkit-user-select:none;user-sel
 .svbtn{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .svpad canvas{position:relative;z-index:1}
 .svpad svg.sotr{width:100%;height:100%}
+.qzwrap{display:grid;gap:14px;justify-items:center;width:100%;max-width:760px;margin:auto 0}
+.qzlab{font-size:20px;font-weight:700;color:var(--acc);text-align:center}
+.qzp{width:100%;box-sizing:border-box}
+#sv.qzmode{overflow:auto;touch-action:pan-y}
+.qzbig{font-size:clamp(70px,min(18vw,17vh),150px);line-height:1.25}
+.qzmap{width:min(240px,58vw,30vh);height:auto;display:block;margin:4px auto}
+#qzFb .qzmap{width:min(170px,40vw,22vh)}
+.qzch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%;max-width:560px}
+.qzch button{min-height:80px;font-size:34px;font-family:var(--kyo);border-radius:20px;background:#fff;border:3px solid #ffb3cf;color:var(--ink)}
+.qzch.yomi button{font-size:28px}
+.qzch button.ok{background:#d9f5e3;border-color:#3aa76d}
+.qzch button.ng{background:#ffe0e6;border-color:#e0556b}
+#qzFb{display:grid;gap:10px;justify-items:center}
+.qzfb{font-size:24px;font-weight:700}.qzfb.ok{color:#2f9461}.qzfb.ng{color:#d0336f}
+.qzcmp{display:flex;gap:18px;justify-content:center;flex-wrap:wrap}
+.qzcmp>div{display:grid;justify-items:center;gap:2px;background:#fff;border:3px solid #ffb3cf;border-radius:18px;padding:8px 16px;max-width:220px}
+.qzcmp>div.c{border-color:#3aa76d}
+.qzcmp .kji{font-size:clamp(40px,7vh,64px);line-height:1.1}.qzcmp b{font-size:20px}.qzcmp small{font-size:14px;color:var(--sub);text-align:center}
+.qzsets{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0}
+.qzsets>span{display:grid;justify-items:center;gap:3px}
+.qzsets .kji{font-size:26px;letter-spacing:4px}.qzsets small{color:var(--sub)}
+.hwr span.hwt{display:inline-grid;justify-items:center}
 .svpad .sowarn{position:absolute;left:8px;right:8px;bottom:8px;z-index:2;background:#d0336f;color:#fff;font-weight:700;font-size:17px;text-align:center;padding:8px;border-radius:14px;pointer-events:none}
 .svpad svg.sotr .sodot{animation:sodot 1.2s ease-in-out infinite}
 @keyframes sodot{50%{opacity:.35}}
@@ -582,6 +604,7 @@ function svShow(){
       if(p.s===0){p.s=1;p.r=0}else if(p.s===1){if(++p.r>=SEE_N)p.s=2}
       else return rvCheck({st,ok:()=>{plog(k,m,{e:'learn',a:p.again},st);sv.p=null;p.after()},ng:()=>{p.s=1;p.r=0;p.st=[];p.again++;svShow()},ngLabel:'✏️ もういちど 見て書く'});
       p.st=[];svShow();return}
+    if(t.quizW)return rvCheck({st,ok:()=>qzW(true,st),ng:()=>qzW(false,st),ngLabel:'✏️ まちがえた'});
     const rvNext=()=>{if(sv.i>=t.q.length-1)return rvEnd();sv.i++;svShow()};
     // 復習テストでできなかった字は、その場で覚える練習をしてから次へ。最後にもう一度出す
     // 1回目でいきなり ⭕ なら覚えるゾーンから卒業（本番テストは予定どおり）。練習のあとの ⭕ は卒業にしない
@@ -686,7 +709,7 @@ function sessEnd(how){
   if(how==='quit')s.stop={k:sv.t.q[sv.i],i:sv.i,s:sv.p?sv.p.s:(document.getElementById('rvOk')?'check':'write')};
   save();
 }
-function rvQuit(){sessEnd('quit');closeSolve();render()}
+function rvQuit(){if(qz)return qzQuit();sessEnd('quit');closeSolve();render()}
 /* 覚える練習：1字ずつ ① なぞる → ② 見て書く（2回）→ ③ 見ないで書く → こたえあわせ。
    できなかったら ② からやり直す。1回に5字まで、残りは「つぎの字」で続ける */
 function openLearn(mode,ks){
@@ -724,6 +747,107 @@ function rvEnd(){
   const mn=document.getElementById('mnNext');if(mn)mn.onclick=()=>{closeSolve();menuGo()};
   document.getElementById('rvAgain').onclick=()=>openReview(t.mode);
   document.getElementById('rvHome').onclick=()=>{closeSolve();render()};
+}
+/* まよう字クイズ：まざりやすい字のセット（東西南北など）を、えらぶ問題10問＋かく2問でくりかえす。
+   まちがえた字は2〜3問あとに別の形でもう一度出す（正解するまで）。ふだんの記録・次に出す日は変えない */
+let qz=null;
+const QZ_N=10,QZ_W=2;
+const qzSets=()=>S.qzSets||(S.qzSets=[{name:'東西南北',ks:'東西南北',map:1}]);
+const QZ_HINT={東:'「木」の なかに「日」。日が のぼる ほう',西:'日が しずむ ほう',南:'あたたかい ほう',北:'ふたりが せなかあわせ'};
+const qzUses=k=>{const it=K().items[k];return uses(k,it).map((_,i)=>parse(k,it,i)).filter(Boolean)};
+const qzKun=k=>{const u=qzUses(k);return u.length?u[0].yomi:''};
+const QZ_POS={北:[50,15],南:[50,85],東:[85,50],西:[15,50]};
+function qzMap(k,full){
+  // 手がかりに1つだけ字を出しておく（ふだんは北、北をきくときは南）
+  const ref=k==='北'?'南':'北';
+  const box=Object.entries(QZ_POS).map(([d,[x,y]])=>`<rect x="${x-12}" y="${y-12}" width="24" height="24" rx="6" fill="${d===k?'#ffe3ee':'#fff'}" stroke="${d===k?'#d0336f':'#f3b9cf'}" stroke-width="1.6"/><text x="${x}" y="${y+6.5}" text-anchor="middle" font-size="18" style="font-family:var(--kyo)" fill="${d===k?'#d0336f':d===ref&&!full?'#b9a3ae':'#4a3a44'}">${full||d===ref?d:d===k?'？':''}</text>`).join('');
+  const sun=full?'<text x="85" y="78" text-anchor="middle" font-size="11">🌅</text><text x="15" y="78" text-anchor="middle" font-size="11">🌇</text>':'';
+  return `<svg viewBox="0 0 100 100" class="qzmap" role="img" aria-label="ほうがくの ちず"><path d="M50 27V73M27 50H73" stroke="#f3b9cf" stroke-width="2" stroke-dasharray="3 3"/><circle cx="50" cy="50" r="4" fill="#f08bb2"/>${box}${sun}</svg>`;
+}
+function openQuiz(si){
+  const set=qzSets()[si];if(!set)return;
+  const ks=Array.from(set.ks).filter(k=>qzUses(k).length);if(ks.length<2)return toast('このセットの字の問題文がありません');
+  const types=['yomi','kanji','bun',...(set.map&&ks.every(k=>QZ_POS[k])?['map']:[])];
+  const per={};ks.forEach(k=>per[k]=shuffle(types.slice()));
+  const q=[];for(let r=0;q.length<QZ_N;r++)for(const k of shuffle(ks.slice()))if(q.length<QZ_N)q.push({k,t:per[k][r%types.length]});
+  for(let j=1;j<q.length;j++)if(q[j].k===q[j-1].k){const m=q.findIndex((x,n)=>n>j&&x.k!==q[j].k);if(m>0)[q[j],q[m]]=[q[m],q[j]]}
+  closeSolve();
+  qz={si,set,ks,types,q,i:0,miss:{},wrongN:0,s:newSess('quiz',{mode:'q',q:ks})};qz.s.set=set.name;save();
+  const d=document.createElement('div');d.id='sv';d.className='qzmode';document.body.append(d);document.documentElement.classList.add('solving');
+  d.addEventListener('contextmenu',e=>e.preventDefault());d.addEventListener('selectstart',e=>e.preventDefault());
+  qzShow();
+}
+function qzMake(o){
+  const k=o.k,u=qzUses(k),pick=a=>a[Math.floor(Math.random()*a.length)];
+  if(o.t==='yomi'){o.lab='よみかたは？';o.p=`<span class="kji qzbig">${esc(k)}</span>`;o.ans=qzKun(k);o.c=shuffle([...new Set(qz.ks.map(qzKun))])}
+  else if(o.t==='kanji'){const a=pick(u);o.lab='□に はいる かん字は？';o.p=`${esc(a.pre)}<ruby><span class="hole"></span><rt>${esc(a.yomi)}</rt></ruby>${esc(a.post)}`;o.ans=k;o.c=shuffle(qz.ks.slice())}
+  else if(o.t==='bun'){const a=pick(u),mine=new Set(u.map(x=>x.yomi));
+    const pool=shuffle([...new Set(qz.ks.filter(x=>x!==k).flatMap(x=>qzUses(x).map(y=>y.yomi)))].filter(y=>!mine.has(y)));
+    o.lab='せんの ところの よみかたは？';o.p=`${esc(a.pre)}<span class="tgt">${esc(k)}</span>${esc(a.post)}`;o.ans=a.yomi;o.c=shuffle([a.yomi,...pool.slice(0,3)])}
+  else{o.lab='ちずの ？は どの ほうがく？';o.p=qzMap(k,false);o.ans=k;o.c=shuffle(qz.ks.slice())}
+}
+function qzTop(){return `<div class="svtop"><button id="svQuit">やめる</button><b>${Math.min(qz.i+1,qz.q.length)} / ${qz.q.length}</b><div class="dots">${qz.q.map((_,j)=>`<i class="${j<qz.i?'f':''}${j===qz.i?' c':''}"></i>`).join('')}</div></div>`}
+function qzShow(){
+  const o=qz.q[qz.i],d=document.getElementById('sv');if(!d)return;if(!o.c)qzMake(o);
+  const big=o.t==='yomi'||o.t==='bun';
+  d.innerHTML=`${qzTop()}<div class="qzwrap"><div class="qzlab">${o.retry?'🔁 もういちど！ ':''}${o.lab}</div><div class="svq qzp">${o.p}</div>
+  <div class="qzch${big?' yomi':''}">${o.c.map((c,j)=>`<button data-qc="${j}">${esc(c)}</button>`).join('')}</div><div id="qzFb"></div></div>`;
+  document.getElementById('svQuit').onclick=qzQuit;
+  d.querySelectorAll('[data-qc]').forEach(b=>b.onclick=()=>qzPick(+b.dataset.qc));
+}
+function qzPick(j){
+  const o=qz.q[qz.i];if(o.done)return;o.done=1;
+  const v=o.c[j],ok=v===o.ans,bs=document.querySelectorAll('#sv [data-qc]'),fb=document.getElementById('qzFb');
+  qz.s.ev.push({k:o.k,t:o.t,r:ok?1:0,at:Date.now(),...(ok?{}:{pick:v})});save();
+  bs.forEach((b,n)=>{if(o.c[n]===o.ans)b.classList.add('ok');else if(n===j)b.classList.add('ng')});
+  if(ok){fb.innerHTML='<div class="qzfb ok">⭕ せいかい！</div>';setTimeout(qzNext,750);return}
+  qz.wrongN++;qz.miss[o.k]=(qz.miss[o.k]||0)+1;
+  // 2〜3問あとに、ちがう形でもう一度
+  const nt=qz.types[(qz.types.indexOf(o.t)+1)%qz.types.length];
+  let at=Math.min(qz.i+3,qz.q.length);while(at<qz.q.length&&(qz.q[at-1].k===o.k||qz.q[at].k===o.k))at++;
+  qz.q.splice(at,0,{k:o.k,t:nt,retry:1});
+  // まちがえた相手の字（えらんだ字、またはえらんだ読みの字）とならべて見せる
+  const other=qz.ks.includes(v)?v:qz.ks.find(x=>x!==o.k&&qzUses(x).some(y=>y.yomi===v));
+  const cell=(x,cl)=>`<div class="${cl}"><span class="kji">${esc(x)}</span><b>${esc(qzKun(x))}</b>${QZ_HINT[x]&&qz.set.map?`<small>${esc(QZ_HINT[x])}</small>`:''}</div>`;
+  fb.innerHTML=`<div class="qzfb ng">❌ こたえは「${esc(o.ans)}」</div>${o.t==='map'?qzMap(o.k,true):''}<div class="qzcmp">${cell(o.k,'c')}${other&&other!==o.k?cell(other,'x'):''}</div><button class="main" id="qzGo">つぎへ ▶</button>`;
+  const go=document.getElementById('qzGo');go.onclick=qzNext;go.scrollIntoView({block:'nearest'});
+}
+function qzNext(){if(!qz)return;qz.i++;if(qz.i>=qz.q.length)return qzWrite();qzShow()}
+function qzQuit(){if(qz&&qz.s&&!qz.s.end){qz.s.end='quit';qz.s.endAt=Date.now();save()}qz=null;closeSolve();render()}
+// さいごに手書き：まちがえた字を先に
+function qzWrite(){
+  const ws=shuffle(qz.ks.slice()).sort((a,b)=>(qz.miss[b]||0)-(qz.miss[a]||0)).slice(0,QZ_W);
+  openSolve({review:true,quizW:true,mode:'w',q:ws,v:ws.map(()=>0),ans:ws.map(()=>[]),retry:0,first:ws.length});
+}
+function qzW(ok,st){
+  const t=sv.t,k=t.q[sv.i];
+  qz.s.ev.push({k,t:'w',r:ok?1:0,at:Date.now(),w:JSON.parse(JSON.stringify(st))});
+  if(!ok){qz.wrongN++;qz.miss[k]=(qz.miss[k]||0)+1;if(t.q.length<QZ_W*3){t.q.push(k);t.v.push(0);t.ans.push([])}}
+  save();if(sv.i>=t.q.length-1)return qzEnd();sv.i++;svShow();
+}
+function qzEnd(){
+  const s=qz.s,si=qz.si;s.end='done';s.endAt=Date.now();save();
+  const clear=!qz.wrongN,ks=qz.ks;
+  document.getElementById('sv').innerHTML=`<div class="svend"><div class="yay" aria-hidden="true">${clear?'⭐':'🌸'}</div><b>${clear?'クリア！ ぜんぶ 1かいで せいかい':'おわり！ よく がんばったね'}</b>
+  <div class="chs">${ks.map(k=>{const es=s.ev.filter(e=>e.k===k),ng=es.filter(e=>!e.r).length;return `<span class="ch ${ng?'ng':'ok'}"><b class="kji">${esc(k)}</b>⭕${es.length-ng}${ng?` ❌${ng}`:''}</span>`}).join('')}</div>
+  <button class="main" id="qzAgain" style="min-height:56px;font-size:18px">🔁 もういちど</button><button id="rvHome">おわる</button></div>`;
+  qz=null;
+  document.getElementById('qzAgain').onclick=()=>openQuiz(si);
+  document.getElementById('rvHome').onclick=()=>{closeSolve();render()};
+}
+function qzHtml(c){
+  const L=(c.log||[]).filter(s=>s.kind==='quiz');
+  return `<section class="qzsec"><h2>🧭 まよう字クイズ</h2><div class="sub">まざりやすい字を、よみ・字えらび・文・かくで くりかえし練習します（えらぶ${QZ_N}問＋かく${QZ_W}問）。まちがえた字は、すこしあとに もう一度出ます。</div>
+  <div class="qzsets">${qzSets().map((s,i)=>{const l=L.filter(x=>x.set===s.name&&x.end==='done').pop(),ng=l?l.ev.filter(e=>!e.r).length:0;
+    return `<span><button class="main" data-a="quiz" data-v="${i}"><span class="kji">${esc(s.ks)}</span></button><small>${l?`前回 ${md(l.d)} ${ng?`❌${ng}`:'⭐クリア'}`:'まだ'}</small>${i?`<button class="link" data-a="qzDel" data-v="${i}">セットをけす</button>`:''}</span>`}).join('')}</div>
+  <div class="row"><input type="text" id="qzInput" maxlength="8" placeholder="セットを足す（例：右左）" style="flex:1;min-width:0"><button data-a="qzAdd">足す</button></div></section>`;
+}
+function qzAdd(){
+  const ks=[...new Set((document.getElementById('qzInput').value.match(/\p{Script=Han}/gu)||[]))];
+  if(ks.length<2||ks.length>6)return toast('2〜6字の漢字を入れてください');
+  const no=ks.filter(k=>!qzUses(k).length);if(no.length)return toast(`${no.join('')} は問題文がありません（登録タブで文を入れると使えます）`);
+  const name=ks.join('');if(qzSets().some(s=>s.name===name))return toast('同じセットがあります');
+  qzSets().push({name,ks:name,map:ks.every(k=>QZ_POS[k])?1:0});save();render();toast(`「${name}」を足しました`);
 }
 /* 手書きの表示：upto を渡すと、その画まで色を変えて番号をつける（書き順の再生） */
 /* 線の点を取り出す。新しい線は [-3, x,y,f, …]（f=太さ 100がふつう）。
@@ -798,7 +922,7 @@ let toastT;function toast(m){const e=document.getElementById('toast');e.textCont
 
 /* 画面 */
 // バージョン表記。make_web.py が sw.js の番号と作った日に置きかえる
-const APP_VER='v13（2026-12-17）';
+const APP_VER='v14（2026-12-19）';
 function vHome(){
   const c=K(),reg=Object.values(c.items).filter(i=>i.reg).length,p=pending(c,opt.mode),open=c.tests.filter(t=>!t.done);
   const wrong=Object.entries(c.items).filter(([k,i])=>i.reg&&inZone(i,'w')).sort((a,b)=>a[1].w.due.localeCompare(b[1].w.due));
@@ -826,6 +950,7 @@ function vHome(){
    ${grads.length?`<div class="grads"><b>🎓 練習で合格（本番テスト待ち）</b><div>${grads.map(([k,i])=>`<button class="link" data-a="ayumi" data-k="${esc(k)}"><span class="kji">${esc(k)}</span> ${md(i.w.due)}</button>`).join('')}</div></div>`:''}
    ${wrongR?`<div class="row" style="margin-top:8px"><span style="flex:1">読みで間違えた字（${wrongR}字）</span><button data-a="learn" data-v="r">✏️ 読みを練習</button><button data-a="review" data-v="r">📝 読みのテスト</button></div>`:''}
    ${wrong.length||wrongR?'<div class="sub">画面の上で練習します。まとめテストで1回目にいきなり書けた字は「練習で合格」になってこの一覧から出ます。シールや次に本番テストに出す日は変わらず、本番で正解すると「おぼえた」です。</div>':''}</section>
+  ${qzHtml(c)}
   <div class="ver">かん字の記録 ${APP_VER}</div>`;
 }
 // 記録が1回でも付いていて、30日以上保存していなければ知らせる
@@ -882,6 +1007,13 @@ function sessHtml(s){
   const stopTxt=s.stop?(s.stop.s==='check'?'こたえあわせ':s.stop.s==='write'?'書いているところ':STG[s.stop.s]||''):'';
   if(s.kind==='drop')return `<b>🗑 テストをなかったことに</b><span class="sub">${md(s.made)}に作った${MN(s.m)}テスト ${s.q.length}問${s.app?`（${s.n}問まで解いていた）`:'（紙）'}：${esc(s.q.join(''))}</span>`;
   const st=e=>s.end==='done'?'<i class="ok">最後まで</i>':s.end==='quit'?`<i class="ng">${e}で終了</i>`:'<i class="ng">途中のまま（アプリを閉じた）</i>';
+  if(s.kind==='quiz'){
+    const TN={yomi:'よみ',kanji:'字えらび',bun:'文',map:'ちず',w:'かく'},bad=s.ev.filter(e=>!e.r);
+    const hw=s.ev.filter(e=>e.w);
+    return `<b>🧭 まよう字クイズ（${esc(s.set||'')}）</b>${st('とちゅう')}<div class="chs">${u.map(k=>{const es=s.ev.filter(e=>e.k===k),ng=es.filter(e=>!e.r).length;return es.length?ch(k,`⭕${es.length-ng}${ng?` ❌${ng}`:''}`,ng?'ng':'ok'):ch(k,'やっていない','no')}).join('')}</div>
+    ${bad.length?`<span class="sub">まちがい：${bad.map(e=>`${esc(e.k)}（${TN[e.t]||''}${e.pick?`→${esc(e.pick)}`:''}）`).join('、')}</span>`:''}
+    <div class="hwr"><span class="sub">${minTxt(sessMin(s))}${hw.length?'・書いた字':''}</span>${hw.length?`<div>${hw.map(e=>`<span class="hwt${e.r?' ok':' ng'}">${hwSvg(e.w,'w',46)}<small>${e.r?'⭕':'✏️'}</small></span>`).join('')}</div>`:''}</div>`;
+  }
   if(s.kind==='learn'){
     const done=u.filter(k=>s.ev.some(e=>e.k===k&&e.e==='learn'));
     return `<b>✏️ 覚える練習（${MN(s.m)}）${u.length}字</b>${st(`${done.length}/${u.length}字`)}<div class="chs">${u.map(k=>{const e=s.ev.find(e=>e.k===k&&e.e==='learn');
@@ -971,6 +1103,8 @@ function ayumiHtml(c,k){
   (it.plog||[]).forEach((p,j)=>ev.push({d:p.d,o:p.at||j,h:p.e==='learn'?`覚える練習（${M(p.m)}）`:`まとめテスト（${M(p.m)}）`,
     r:p.e==='learn'?(p.a?`③でやり直し ${p.a}回`:'③まで一度で'):p.r?(p.g?'⭕ 1回目で書けた → 🎓 卒業':p.f?'⭕ 1回目で書けた':'⭕ 練習のあとに書けた'):'✏️ 書けなかった',cl:p.e==='learn'?'pr':p.r?'ok':'ng'}));
   (c.log||[]).forEach(s=>{if(s.stop&&s.stop.k===k&&!s.ev.some(e=>e.k===k&&(e.e==='learn'||(e.e==='check'&&e.r))))ev.push({d:s.d,o:s.endAt||s.id,h:s.kind==='learn'?`覚える練習（${M(s.m)}）`:`まとめテスト（${M(s.m)}）`,r:`途中でやめた（${s.stop.s==='check'?'こたえあわせ':s.stop.s==='write'?'書いているところ':STG[s.stop.s]}）`,cl:'ng'})});
+  (c.log||[]).filter(s=>s.kind==='quiz').forEach(s=>{const es=s.ev.filter(e=>e.k===k);if(!es.length)return;const ng=es.filter(e=>!e.r).length;
+    ev.push({d:s.d,o:s.id,h:`まよう字クイズ（${esc(s.set||'')}）`,r:`⭕${es.length-ng}${ng?` ❌${ng}`:''}`,cl:ng?'ng':'ok'})});
   if(!ev.length)return `<h3 class="ayh">あゆみ</h3><div class="sub">まだありません。</div>`;
   ev.sort((a,b)=>a.d.localeCompare(b.d)||a.o-b.o);
   const now=['w','r'].map(m=>it[m]?`${M(m)}：${inZone(it,m)?'覚えるゾーン':it[m].wrong&&it[m].learned?'練習で合格（本番待ち）':it[m].done?'おぼえた':'練習中'}`:'').filter(Boolean).join('／');
@@ -1036,6 +1170,9 @@ document.addEventListener('click',e=>{
     case 'practice':openPractice();break;
     case 'review':openReview(d.v);break;
     case 'learn':openLearn(d.v,d.ks?Array.from(d.ks):null);break;
+    case 'quiz':openQuiz(+d.v);break;
+    case 'qzAdd':qzAdd();break;
+    case 'qzDel':if(confirm(`「${qzSets()[+d.v].name}」のセットをけします（記録は残ります）`)){qzSets().splice(+d.v,1);save();render()}break;
     case 'so':openStroke(d.k);break;
     case 'moreDays':dayN+=14;render();break;
     case 'menu':menuGo();break;
