@@ -560,7 +560,8 @@ function svShow(){
       const T=q=>[q[0]*.109,q[1]*.109],a=T(P[0]),b=T(P[P.length-1]),D=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
       // 手のひらやペン先がちょんと当たっただけの点は、画に数えずに消す（だまって）
       let len=0;for(let n=1;n<P.length;n++)len+=D(T(P[n-1]),T(P[n]));
-      if(len<3){st.pop();draw();return}
+      // 手本のその画よりずっと短い線（3割未満）も、誤タッチとみなして画に数えない
+      if(len<3||len<g[j].L*.3){st.pop();draw();return}
       const dd=x=>D(a,x.a)+D(b,x.b),dj=dd(g[j]);
       if(dj>60)msg=`${j+1}かくめは ●から かくよ`;
       else if(dj>22){
@@ -688,7 +689,7 @@ const SG={};
 function sgeo(k){
   if(SG[k])return SG[k];const v=(window.KANJI_STROKES||{})[k];if(!v)return null;
   const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.style.cssText='position:absolute;width:0;height:0;visibility:hidden';document.body.append(svg);
-  const g=v.p.map(dd=>{const p=document.createElementNS(ns,'path');p.setAttribute('d',dd);svg.append(p);const L=p.getTotalLength(),a=p.getPointAtLength(0),b=p.getPointAtLength(L);return {a:[a.x,a.y],b:[b.x,b.y],P:[0,.5,1].map(r=>{const q=p.getPointAtLength(L*r);return [q.x,q.y]})}});
+  const g=v.p.map(dd=>{const p=document.createElementNS(ns,'path');p.setAttribute('d',dd);svg.append(p);const L=p.getTotalLength(),a=p.getPointAtLength(0),b=p.getPointAtLength(L);return {a:[a.x,a.y],b:[b.x,b.y],L,P:[0,.5,1].map(r=>{const q=p.getPointAtLength(L*r);return [q.x,q.y]})}});
   svg.remove();return SG[k]=g;
 }
 function strokeCheck(k,st){
@@ -936,7 +937,7 @@ let toastT;function toast(m){const e=document.getElementById('toast');e.textCont
 
 /* 画面 */
 // バージョン表記。make_web.py が sw.js の番号と作った日に置きかえる
-const APP_VER='v15（2026-12-20）';
+const APP_VER='v16（2026-12-20）';
 function vHome(){
   const c=K(),reg=Object.values(c.items).filter(i=>i.reg).length,p=pending(c,opt.mode),open=c.tests.filter(t=>!t.done);
   const wrong=Object.entries(c.items).filter(([k,i])=>i.reg&&inZone(i,'w')).sort((a,b)=>a[1].w.due.localeCompare(b[1].w.due));
