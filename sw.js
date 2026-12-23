@@ -1,6 +1,6 @@
 ﻿// オフラインでも開けるようにする。更新したら V の数字を上げる
-const V = 'kanji-v17';
-const FILES = ['./', 'index.html', 'kanji.js', 'strokes.js', 'ginga.js', 'KleeOne.ttf', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const V = 'kanji-v18';
+const FILES = ['./', 'index.html', 'kanji.js', 'strokes.js', 'ginga.js', 'pet.js', 'KleeOne.ttf', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))));

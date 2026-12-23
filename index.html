@@ -248,6 +248,7 @@ textarea,input[type=text]{border:2px solid var(--line);border-radius:14px}
 @keyframes pop{from{transform:scale(1) rotate(-6deg)}to{transform:scale(1.15) rotate(6deg)}}
 @media (prefers-reduced-motion:reduce){.svend .yay{animation:none}}
 .gg1{background:linear-gradient(135deg,#4a2a8c,#8a4bb8 60%,#e0709f);border-color:#c7a4ff;color:#fff}.gg1 h2,.gg1 .sub{color:#fff}.gg1 h2::before{content:"✦ ";color:#ffe58a}.gg1 button{color:var(--acc)}.gg1 button.big{color:#fff;width:100%;min-height:64px;font-size:21px}
+.pet1{background:linear-gradient(135deg,#fff3f8,#e9f6ff)}
 #printArea{display:none}
 @media print{body>*:not(#printArea){display:none!important}body{padding:0!important;background:#fff!important}#printArea{display:block!important}}
 </style>
@@ -260,6 +261,7 @@ textarea,input[type=text]{border:2px solid var(--line);border-radius:14px}
 <script src="kanji.js"></script>
 <script src="strokes.js"></script>
 <script src="ginga.js"></script>
+<script src="pet.js"></script>
 <script>
 const KEY='kanji-app-v1', STEPS=[3,7,14,30], WRONG_DAYS=2, DONE_AT=5, POP_DAYS=21;
 const Q={}, GRADE={}, ORDER=[];
@@ -397,6 +399,48 @@ function gingaHtml(c){
   const n=gNew(c);if(n)return `<section class="gg1"><h2>100てんの ごほうび</h2><button class="main big" data-a="ginga" data-id="${n.id}">🌌 ごほうびを みる</button></section>`;
   const L=gTests(c);if(!L.length)return '';
   return `<section class="gg1"><h2>じぶんの かん字の ぎんが</h2><div class="row"><span style="flex:1">100てん <b>${L.length}かい</b>／ほし <b>${L.reduce((a,t)=>a+t.q.length,0)}こ</b></span><button data-a="ginga">🌌 ぎんがを みる</button></div></section>`;
+}
+/* 練習した日に育つ生き物（pet.js）。c.pet：n＝何びきめ（0から）, d＝育った日数（12でおとな）, food＝食べた字,
+   from＝はじめた日, fed＝ごはんをあげた日, st＝この子が来た日, done＝ずかん。休んでも減らない・点数は関係ない */
+// 育つのは、練習を1字でも終えた日か、テストを最後まで解いた日（紙のテストは結果を入れた日）
+function petDays(c){
+  const s=new Set();(c.log||[]).forEach(x=>{if(x.kind!=='drop'&&(x.ev.length||x.end==='done'))s.add(x.d)});
+  c.tests.forEach(t=>{if(t.app){if(t.solved||t.done)s.add(t.sd||t.date)}else if(t.done)s.add(t.doneDate)});return [...s].sort();
+}
+// その日に書いた字を1つえらぶ（書いた線が残っていなければ、お手本の字になる）
+function petFood(c,d,used){
+  const L=[],fl=st=>st.map(s=>thin(spts(s),9).flatMap(p=>[Math.round(p[0]),Math.round(p[1])])).filter(a=>a.length);
+  (c.log||[]).filter(x=>x.d===d&&x.kind!=='drop').forEach(x=>x.ev.forEach(e=>{if(e.k)L.push({k:e.k,w:e.w&&(e.m==='w'||e.t==='w')?e.w:null,ok:e.e==='learn'||e.r?1:0})}));
+  c.tests.filter(t=>(t.app?t.sd||t.date:t.doneDate)===d).forEach(t=>t.q.forEach((k,i)=>L.push({k,w:t.app&&t.mode==='w'&&t.ans&&t.ans[i]&&t.ans[i].length?t.ans[i]:null,ok:t.marks&&!t.marks[i]?0:1})));
+  const sc=x=>(x.w?4:0)+(used.includes(x.k)?0:2)+x.ok,b=L.reduce((a,x)=>!a||sc(x)>sc(a)?x:a,null)||{k:'花'};
+  return {k:b.k,s:b.w?fl(b.w):null};
+}
+// はじめて使うとき：これまでにやった日を2日分まで入れる（最初の練習で箱があく）
+function petOf(c){
+  if(!c.pet){const t=today(),old=petDays(c).filter(d=>d<t).slice(-2),food=[];old.forEach(d=>food.push(petFood(c,d,food.map(f=>f.k))));c.pet={n:0,d:old.length,food,from:t,fed:[],st:old[0]||null,done:[]};save()}
+  return c.pet;
+}
+const petPend=c=>{const p=petOf(c);return petDays(c).filter(d=>d>=p.from&&!p.fed.includes(d))};
+const petGap=c=>{const p=petOf(c),l=p.fed[p.fed.length-1];return l?Math.round((new Date(today())-new Date(l))/864e5):0};
+function petFeed(c,f){
+  const p=petOf(c),d=petPend(c)[0];if(!d)return p;
+  if(p.d>=Pet.LAST){p.n++;p.d=0;p.food=[];p.st=null}
+  p.food.push(f);p.d++;p.fed.push(d);p.st=p.st||d;
+  if(p.d>=Pet.LAST)p.done.push({from:p.st,to:d,food:p.food.slice()});
+  save();return p;
+}
+function openPet(){
+  if(document.getElementById('pet'))return;const c=K(),p=petOf(c);
+  document.documentElement.classList.add('solving');
+  Pet.open({n:p.n,d:p.d,wait:petGap(c)>=3,pend:()=>petPend(c).length,food:()=>petFood(c,petPend(c)[0],p.d>=Pet.LAST?[]:p.food.map(f=>f.k)),
+    commit:f=>{const x=petFeed(c,f);return {n:x.n,d:x.d}},
+    friends:()=>p.done.map(x=>({from:md(x.from),to:md(x.to),food:x.food})),
+    close:()=>{document.querySelectorAll('#sv [data-a="pet"]').forEach(b=>b.remove());if(!document.getElementById('sv'))document.documentElement.classList.remove('solving');render()}});
+}
+const petBtn=()=>{const c=K();return petPend(c).length?`<button class="main" data-a="pet" style="min-height:60px;font-size:20px">${petOf(c).d%Pet.LAST<3?'🎁 はこを みに いく':'🍪 ごはんを あげる'}</button>`:''};
+function petHtml(c){
+  const p=petOf(c),n=petPend(c).length,box=p.d<3;
+  return `<section class="pet1"><h2>${box?'とどいた はこ':Pet.name(p.n)}</h2><canvas id="petC" role="img" aria-label="${box?'はこ':Pet.name(p.n)}"></canvas><div class="row"><span style="flex:1">${n?(box?'きょうの クッキーが できたよ！':'おなかが すいたよ！'):petGap(c)>=3?'まってるよ！':Pet.hint(p.d)}</span><button class="${n?'main':''}" data-a="pet">${n?(box?'🎁 はこを みに いく':'🍪 ごはんを あげる'):'おへやに いく'}</button></div><div class="sub">れんしゅうや テストを した日に そだつよ。</div></section>`;
 }
 function openResult(t){marks=new Array(t.q.length).fill(null);cur=t;tab='enter';render()}
 let cur=null;
@@ -657,8 +701,8 @@ window.addEventListener('resize',()=>{clearTimeout(svT);svT=setTimeout(()=>{if(s
 function svFinish(){
   const t=sv.t,empty=t.ans.filter(a=>!a.length).length;
   if(empty&&!confirm(`かいていない もんだいが ${empty}こ あるよ。おわりにする？`))return;
-  t.solved=true;save();render();
-  document.getElementById('sv').innerHTML=`<div class="svend"><div class="yay" aria-hidden="true">🎉</div><b>おつかれさま！</b><div style="font-size:20px">おうちの人に わたしてね</div><button class="main" id="svGrade" style="min-height:56px;font-size:18px">丸付けする（おうちの人）</button><button id="svLater">あとで丸付けする</button></div>`;
+  t.solved=true;if(!t.sd)t.sd=today();save();render();
+  document.getElementById('sv').innerHTML=`<div class="svend"><div class="yay" aria-hidden="true">🎉</div><b>おつかれさま！</b><div style="font-size:20px">おうちの人に わたしてね</div>${petBtn()}<button class="main" id="svGrade" style="min-height:56px;font-size:18px">丸付けする（おうちの人）</button><button id="svLater">あとで丸付けする</button></div>`;
   document.getElementById('svGrade').onclick=()=>{closeSolve();openResult(t);window.scrollTo(0,0)};
   document.getElementById('svLater').onclick=()=>{closeSolve();render()};
 }
@@ -759,7 +803,7 @@ function openLearn(mode,ks){
 function learnNext(){if(sv.i>=sv.t.q.length-1)return learnEnd();sv.i++;svShow()}
 function learnEnd(){
   sessEnd('done');const t=sv.t,done=[...new Set(t.q)];
-  document.getElementById('sv').innerHTML=`<div class="svend"><div class="yay" aria-hidden="true">✨</div><b>れんしゅう おわり！</b><div style="font-size:20px">${done.length}この字を おぼえたよ</div>
+  document.getElementById('sv').innerHTML=`<div class="svend"><div class="yay" aria-hidden="true">✨</div><b>れんしゅう おわり！</b><div style="font-size:20px">${done.length}この字を おぼえたよ</div>${petBtn()}
   <button class="main" id="lnTest" style="min-height:56px;font-size:18px">📝 まとめテスト（いまの${done.length}字）</button>
   ${t.rest.length?`<button class="main" id="lnMore" style="min-height:56px;font-size:18px">✏️ つぎの字も れんしゅう（あと${t.rest.length}字）</button>`:''}
   <button id="rvHome">おわる</button></div>`;
@@ -783,7 +827,7 @@ function rvCheck(o){
 }
 function rvEnd(){
   sessEnd('done');const t=sv.t;
-  document.getElementById('sv').innerHTML=`<div class="svend"><div class="yay" aria-hidden="true">🌟</div><b>ぜんぶ できた！</b><div style="font-size:20px">${t.first}この字を ふくしゅうしたよ${t.retry?`（もういちど ${t.retry}かい）`:''}</div>${(menuState(K()).next||{}).id==='test'?'<button class="main" id="mnNext" style="min-height:56px;font-size:18px">▶ つぎは テスト（きょうのメニュー）</button>':''}<button class="${(menuState(K()).next||{}).id==='test'?'':'main'}" id="rvAgain" style="min-height:56px;font-size:18px">もういちど さいしょから</button><button id="rvHome">おわる</button></div>`;
+  document.getElementById('sv').innerHTML=`<div class="svend"><div class="yay" aria-hidden="true">🌟</div><b>ぜんぶ できた！</b><div style="font-size:20px">${t.first}この字を ふくしゅうしたよ${t.retry?`（もういちど ${t.retry}かい）`:''}</div>${petBtn()}${(menuState(K()).next||{}).id==='test'?'<button class="main" id="mnNext" style="min-height:56px;font-size:18px">▶ つぎは テスト（きょうのメニュー）</button>':''}<button class="${(menuState(K()).next||{}).id==='test'?'':'main'}" id="rvAgain" style="min-height:56px;font-size:18px">もういちど さいしょから</button><button id="rvHome">おわる</button></div>`;
   const mn=document.getElementById('mnNext');if(mn)mn.onclick=()=>{closeSolve();menuGo()};
   document.getElementById('rvAgain').onclick=()=>openReview(t.mode);
   document.getElementById('rvHome').onclick=()=>{closeSolve();render()};
@@ -875,7 +919,7 @@ function qzEnd(){
   const clear=!qz.wrongN,ks=qz.ks;
   document.getElementById('sv').innerHTML=`<div class="svend"><div class="yay" aria-hidden="true">${clear?'⭐':'🌸'}</div><b>${clear?'クリア！ ぜんぶ 1かいで せいかい':'おわり！ よく がんばったね'}</b>
   <div class="chs">${ks.map(k=>{const es=s.ev.filter(e=>e.k===k),ng=es.filter(e=>!e.r).length;return `<span class="ch ${ng?'ng':'ok'}"><b class="kji">${esc(k)}</b>⭕${es.length-ng}${ng?` ❌${ng}`:''}</span>`}).join('')}</div>
-  <button class="main" id="qzAgain" style="min-height:56px;font-size:18px">🔁 もういちど</button><button id="rvHome">おわる</button></div>`;
+  ${petBtn()}<button class="main" id="qzAgain" style="min-height:56px;font-size:18px">🔁 もういちど</button><button id="rvHome">おわる</button></div>`;
   qz=null;
   document.getElementById('qzAgain').onclick=()=>openQuiz(si);
   document.getElementById('rvHome').onclick=()=>{closeSolve();render()};
@@ -967,13 +1011,14 @@ let toastT;function toast(m){const e=document.getElementById('toast');e.textCont
 
 /* 画面 */
 // バージョン表記。make_web.py が sw.js の番号と作った日に置きかえる
-const APP_VER='v17（2026-12-23）';
+const APP_VER='v18（2026-12-23）';
 function vHome(){
   const c=K(),reg=Object.values(c.items).filter(i=>i.reg).length,p=pending(c,opt.mode),open=c.tests.filter(t=>!t.done);
   const wrong=Object.entries(c.items).filter(([k,i])=>i.reg&&inZone(i,'w')).sort((a,b)=>a[1].w.due.localeCompare(b[1].w.due));
   const grads=Object.entries(c.items).filter(([k,i])=>i.reg&&i.w&&i.w.wrong&&i.w.learned).sort((a,b)=>a[1].w.due.localeCompare(b[1].w.due));
   const st=c.stickers,wrongR=Object.values(c.items).filter(i=>i.reg&&inZone(i,'r')).length;
-  return `${gNew(c)?gingaHtml(c):''}${menuHtml(c)}${gNew(c)?'':gingaHtml(c)}${calHtml(c)}<section><div class="stats"><div><b>${p.due.length}</b><span>今日の復習</span></div><div><b>${p.fresh.length}</b><span>新しい字</span></div><div><b>${mastered(c)}</b><span>おぼえた</span></div><div><b>${reg}</b><span>登録した字</span></div></div></section>
+  const pf=petPend(c).length;
+  return `${gNew(c)?gingaHtml(c):''}${pf?petHtml(c):''}${menuHtml(c)}${pf?'':petHtml(c)}${gNew(c)?'':gingaHtml(c)}${calHtml(c)}<section><div class="stats"><div><b>${p.due.length}</b><span>今日の復習</span></div><div><b>${p.fresh.length}</b><span>新しい字</span></div><div><b>${mastered(c)}</b><span>おぼえた</span></div><div><b>${reg}</b><span>登録した字</span></div></div></section>
   ${needBackup()?`<section><h2>バックアップをおすすめします</h2><div class="sub">記録はこの端末の中だけにあります。${S.lastBackup?`最後の保存は${md(S.lastBackup)}です。`:'まだ一度も保存していません。'}</div><button data-a="backup">今すぐ保存する</button></section>`:''}
   ${st.normal+st.gold?`<section class="sticker"><h2>台紙に貼るシール</h2><div class="row"><span style="flex:1">シール <b>${st.normal}枚</b>${st.gold?`／金シール <b>${st.gold}枚</b>`:''}</span><button data-a="pasted">貼った</button></div></section>`:''}
   ${open.map(t=>{const h=`${md(t.date)} ${t.mode==='w'?'書き':'読み'} ${t.q.length}問`;
@@ -1184,6 +1229,7 @@ function render(){
   const a=document.getElementById('app');
   if(!S.kids.length){tab='setup';a.innerHTML=vSetup();document.getElementById('nav').innerHTML='';return}
   a.innerHTML=tab==='enter'?vEnter():tab==='result'?vResult():tab==='reg'?vReg():tab==='log'?vLog():vHome();
+  const pc=document.getElementById('petC');if(pc)Pet.card(pc,petOf(K()).n,petOf(K()).d);
   const tabs=[['home','🏠 ホーム'],['reg','✏️ 漢字を登録'],['log','📖 記録・覚え方']];
   document.getElementById('nav').style.gridTemplateColumns='repeat(3,minmax(0,1fr))';
   document.getElementById('nav').innerHTML=tabs.map(([k,l])=>`<button data-tab="${k}" class="${tab===k?'on':''}">${l}</button>`).join('');
@@ -1213,6 +1259,7 @@ document.addEventListener('click',e=>{
     case 'grade':grade(cur);window.scrollTo(0,0);break;
     case 'undo':undoTest(find());break;
     case 'ginga':openGinga(d.id);break;
+    case 'pet':openPet();break;
     case 'home':tab='home';render();break;
     case 'practice':openPractice();break;
     case 'review':openReview(d.v);break;
